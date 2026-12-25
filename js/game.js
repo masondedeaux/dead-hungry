@@ -31,6 +31,12 @@ DH.Game = (() => {
     return S;
   }
   const KEEP = ['id', 'name', 'cls', 'look', 'spd', 'str', 'en', 'up', 'e', 'hunger', 'role', 'away', 'kind', 'x', 'y', 'dir'];
+  // slot 1 keeps the original key, so saves made before slots existed still load
+  G.SLOTS = 3; G.slot = 1;
+  const slotKey = n => n === 1 ? SAVE : SAVE + '.slot' + n;
+  const readSlot = n => { try { const o = JSON.parse(localStorage.getItem(slotKey(n))); return o && o.v === 1 && Array.isArray(o.items) ? o : null; } catch (e) { return null; } };
+  G.slots = () => Array.from({ length: G.SLOTS }, (_, i) => { const o = readSlot(i + 1); return { n: i + 1, used: !!o, level: o ? Number(o.level) || 1 : 0, cash: o ? Number(o.cash) || 0 : 0, staff: o && o.staff ? o.staff.length : 0, last: o ? Number(o.last) || 0 : 0 }; });
+  G.deleteSlot = n => { try { localStorage.removeItem(slotKey(n)); } catch (e) { /* storage may be blocked */ } };
   G.save = () => {
     if (!G.S || G.noSave) return;
     G.S.last = Date.now();
@@ -39,12 +45,11 @@ DH.Game = (() => {
     o.items = G.S.items.map(i => { const r = Object.assign({}, i); delete r.claim; delete r.user; delete r.food; return r; });
     o.messes = G.S.messes.map(m => ({ id: m.id, x: m.x, y: m.y, k: m.k }));
     o.uid = uid;
-    try { localStorage.setItem(SAVE, JSON.stringify(o)); } catch (e) { /* storage may be blocked */ }
+    try { localStorage.setItem(slotKey(G.slot), JSON.stringify(o)); } catch (e) { /* storage may be blocked */ }
   };
-  G.load = () => {
-    let o = null;
-    try { o = JSON.parse(localStorage.getItem(SAVE)); } catch (e) { o = null; }
-    if (o && o.v === 1 && Array.isArray(o.items)) {
+  G.load = (slot = 1) => {
+    G.slot = slot; const o = readSlot(slot);
+    if (o) {
       uid = o.uid || 10000; G.S = o;
       const base = fresh(); for (const k in base) if (o[k] === undefined) o[k] = base[k];
       o.items = o.items.filter(i => D.furniture[i.type]);
@@ -61,7 +66,7 @@ DH.Game = (() => {
     }
     G.S = fresh(); return false;
   };
-  G.reset = () => { G.noSave = true; try { localStorage.removeItem(SAVE); } catch (e) { /* ignore */ } location.reload(); };
+  G.reset = () => { G.noSave = true; G.deleteSlot(G.slot); location.reload(); };
 
   /* ---------- helpers ---------- */
   const W = G.W = () => D.expansions[G.S.exp].w, H = G.H = () => D.expansions[G.S.exp].h;

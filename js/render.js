@@ -11,6 +11,7 @@ DH.Render = (() => {
   const guard = f => { try { f(); } catch (e) { if (performance.now() - lastErr > 3000) { lastErr = performance.now(); console.warn('draw', e); } } };
 
   R.fit = () => {
+    if (!G.S) return; // no save picked yet
     const w = G.W(), h = G.H(), z = Math.min((vw - 20) / ((w + h) * 48 + 60), (vh - 150) / ((w + h) * 24 + 150));
     R.cam.z = Math.max(.45, Math.min(1.7, z)); const [a, b] = P(w / 2, h / 2); R.cam.x = a + 10; R.cam.y = b - 48;
   };
