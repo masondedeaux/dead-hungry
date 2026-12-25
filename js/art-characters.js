@@ -166,6 +166,9 @@ window.DH = window.DH || {};
       case 'sleep':
         P.sleep = P.shut = P.zzz = true; P.y = 0; P.nx = -6; P.ny = -30 + sin(tt * 1.8); P.fx = 5; P.fy = -31 + sin(tt * 1.8); P.nb = -5; P.fb = 5; P.over = 1; P.mouth = sin(tt * 1.8) > 0 ? 'o' : 'flat';
         break;
+      case 'doze': // asleep on their feet outside the restaurant
+        s = sin(tt * 1.5); P.shut = true; P.lean = 0.05 + s * 0.04; P.hr = 0.2 + s * 0.05; P.hy = 2 + s; P.hx = 2; P.nx = -9; P.ny = -22; P.fx = 9; P.fy = -22; P.mouth = s > 0 ? 'o' : 'flat'; P.drool = z;
+        break;
       case 'rest':
         sitLegs(f, 0); P.shut = P.zzz = true; P.lean = 0.14; P.hr = 0.24 + sin(tt * 1.6) * 0.04; P.hy = 3 + sin(tt * 1.6); P.hx = 3; P.nx = 5; P.ny = -19; P.fx = 15; P.fy = -20; P.mouth = 'o'; P.drool = z;
         break;

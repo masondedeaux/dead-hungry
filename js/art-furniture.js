@@ -365,10 +365,27 @@ window.DH = window.DH || {};
     else { c.fillStyle = '#93966a'; c.fillRect(0, -h, L, h); for (i = 0; i < L / 26; i++) { ell(c, r() * L, -45 - r() * (h - 45), 10 + r() * 22, 6 + r() * 14, r() > .5 ? 'rgba(90,100,55,.35)' : 'rgba(190,190,140,.35)', null); } for (x = 30 + r() * 30; x < L; x += 90 + r() * 50) { y = -58 - r() * 42; c.save(); c.beginPath(); for (i = 0; i < 9; i++) { var a = i / 9 * TAU, q = 11 + r() * 8; c.lineTo(x + Math.cos(a) * q * 1.3, y + Math.sin(a) * q * .8); } c.closePath(); fs(c, null, '#5c5a40', 3.5); c.clip(); bricks(c, x - 26, y - 18, 54, 36, 14, 8, ['#b0573f', '#9c4a38'], '#5d3340', r); c.restore(); } for (i = 0; i < L / 60; i++) { crack(c, r() * L, -60 - r() * 60, r, 9); x = r() * L; c.fillStyle = 'rgba(70,80,40,.35)'; c.fillRect(x, -h, 4, 20 + r() * 45); } wainscot(c, L, 36, '#7a5140', '#a8764e', 22); for (i = 0; i < L / 70; i++) crack(c, r() * L, -20, r, 6); }
     var g = c.createLinearGradient(0, -h, 0, 0); g.addColorStop(0, 'rgba(40,10,70,.32)'); g.addColorStop(.5, 'rgba(40,10,70,0)'); g.addColorStop(1, 'rgba(40,10,70,.22)'); c.fillStyle = g; c.fillRect(0, -h, L, h); c.restore();
   }
-  function wWindow(c, x, r) {
+  // c is in wall space: x = centre, opening is 46 wide from y -109 to -58
+  function wWindow(c, x, r, style) {
+    if (style && style !== 'boarded') return fancyWindow(c, x, style);
     rr(c, x - 28, -114, 56, 62, 3, '#7a4c34', OUT, 2.2); c.save(); c.beginPath(); c.rect(x - 23, -109, 46, 51); c.clip(); var g = c.createLinearGradient(0, -109, 0, -58); g.addColorStop(0, '#2b1a5e'); g.addColorStop(.6, '#7a3a94'); g.addColorStop(1, '#e8709a'); c.fillStyle = g; c.fillRect(x - 23, -109, 46, 51); ell(c, x + 9, -95, 9, 9, '#fff3c4', null); ell(c, x + 12, -97, 2, 2, '#e3cf94', null); ell(c, x + 6, -92, 1.5, 1.5, '#e3cf94', null); [[-16, -103], [-7, -98], [-14, -88]].forEach(function (s) { ell(c, x + s[0], s[1], 1, 1, '#fff', null); }); c.beginPath(); c.moveTo(x - 24, -58); c.lineTo(x - 24, -68); c.quadraticCurveTo(x - 8, -76, x + 4, -66); c.quadraticCurveTo(x + 14, -72, x + 24, -66); c.lineTo(x + 24, -58); fs(c, '#2f1848', null); line(c, [[x - 12, -66], [x - 12, -84], [x - 18, -91]], '#2f1848', 3); line(c, [[x - 12, -78], [x - 5, -87]], '#2f1848', 2); c.restore();
     c.beginPath(); c.rect(x - 23, -109, 46, 51); fs(c, null, OUT, 1.8); line(c, [[x, -109], [x, -58]], OUT, 5); line(c, [[x, -109], [x, -58]], '#a06a45', 2.6); rr(c, x - 31, -55, 62, 7, 2, '#a06a45', OUT, 1.8);
     [[-98, 5], [-72, -6]].forEach(function (b) { var k = (r() - .5) * 6 + b[1]; poly(c, [[x - 32, b[0] - k], [x + 32, b[0] + k], [x + 31, b[0] + k + 10], [x - 31, b[0] - k + 10]], '#b9804a', OUT, 1.8); line(c, [[x - 18, b[0] - k * .5 + 5], [x + 14, b[0] + k * .5 + 5]], '#7d4d2b', 1.2); ell(c, x - 27, b[0] - k * .9 + 5, 1.4, 1.4, OUT, null); ell(c, x + 27, b[0] + k * .9 + 5, 1.4, 1.4, OUT, null); });
+  }
+  function fancyWindow(c, x, st) {
+    var F = { gingham: ['#f4efe2', '#c9bfa8'], neon: ['#3a2456', '#ff5fb8'], stained: ['#4a4560', '#8d86a6'], gothic: ['#5d5876', '#a9a3c2'], golden: ['#c98d1e', '#ffe07a'] }[st] || ['#7a4c34', '#a06a45'], arch = st === 'gothic' || st === 'stained', i, j;
+    function shape(g) { c.beginPath(); c.moveTo(x - 23 - g, -58 + g); c.lineTo(x - 23 - g, arch ? -88 : -109 - g); if (arch) { c.quadraticCurveTo(x - 20 - g, -106 - g, x, -118 - g); c.quadraticCurveTo(x + 20 + g, -106 - g, x + 23 + g, -88); } else c.lineTo(x + 23 + g, -109 - g); c.lineTo(x + 23 + g, -58 + g); c.closePath(); }
+    if (st === 'neon') halo(c, x, -84, 52, '255,95,184', .45); if (st === 'golden') halo(c, x, -84, 50, '255,215,110', .4);
+    shape(6); fs(c, F[0], OUT, 2.2); c.save(); shape(0); c.clip();
+    var g = c.createLinearGradient(0, -118, 0, -58); g.addColorStop(0, '#2b1a5e'); g.addColorStop(.6, '#7a3a94'); g.addColorStop(1, '#e8709a'); c.fillStyle = g; c.fillRect(x - 24, -120, 48, 63); ell(c, x + 9, -96, 8, 8, '#fff3c4', null);
+    if (st === 'gingham') { for (i = 0; i < 8; i++) for (j = 0; j < 3; j++) { c.fillStyle = (i + j) % 2 ? '#fff6ea' : '#e2434f'; c.fillRect(x - 24 + i * 6, -110 + j * 6, 6, 6); } [-1, 1].forEach(function (s) { poly(c, [[x + s * 24, -92], [x + s * 9, -92], [x + s * 17, -72], [x + s * 24, -58]], '#e2434f', OUT, 1.4); line(c, [[x + s * 19, -90], [x + s * 20, -74]], '#fff6ea', 2); }); line(c, [[x - 24, -92], [x + 24, -92]], OUT, 1.4); }
+    if (st === 'stained') { ['#e2434f', '#ff9a3a', '#ffd84a', '#5fd23a', '#2ec4b6', '#4d7fe0', '#8d4fc7', '#ff7fb0'].forEach(function (col, k) { var a = k * Math.PI / 4, b = a + Math.PI / 4; poly(c, [[x, -84], [x + Math.cos(a) * 60, -84 + Math.sin(a) * 60], [x + Math.cos(b) * 60, -84 + Math.sin(b) * 60]], col, OUT, 1.6); }); ell(c, x, -84, 14, 14, '#fff3c4', OUT, 1.6); skull(c, x, -84, 1); }
+    c.restore();
+    if (st === 'gothic') { line(c, [[x, -117], [x, -58]], OUT, 4.4); line(c, [[x, -117], [x, -58]], F[1], 2.2); [-90, -74].forEach(function (y) { line(c, [[x - 23, y], [x + 23, y]], OUT, 4); line(c, [[x - 23, y], [x + 23, y]], F[1], 2); }); }
+    else if (st !== 'stained') { line(c, [[x, -109], [x, -58]], OUT, 4.6); line(c, [[x, -109], [x, -58]], F[1], 2.4); }
+    if (st === 'neon') { shape(3); fs(c, null, '#ff5fb8', 3); shape(3); fs(c, null, '#ffe3f4', 1); }
+    if (st === 'golden') { shape(3); fs(c, null, F[1], 2); brain(c, x, -117, .55, '#ffd84a'); }
+    line(c, [[x - 17, -72], [x - 6, -92]], 'rgba(255,255,255,.4)', 2.4); shape(0); fs(c, null, OUT, 1.8); rr(c, x - 31, -55, 62, 7, 2, F[1], OUT, 1.8);
   }
   function wPoster(c, x, k) { c.save(); c.translate(x, -82); c.rotate(k % 2 ? .06 : -.05); rr(c, -17, -24, 34, 48, 1, ['#f2dfae', '#ff9a3a', '#8fdc4e'][k % 3], OUT, 1.8); if (k % 3 === 0) { text(c, 'WANTED', 0, -16, 9, '#7a2a2a'); brain(c, 0, 0, .75, '#ff8fb1'); text(c, 'FRESH', 0, 16, 9, '#7a2a2a'); } else if (k % 3 === 1) { skull(c, 0, -5, 1.2); text(c, 'EAT!', 0, 15, 12, '#fff', OUT, 3); } else { text(c, 'BITE', 0, -15, 11, '#fff', OUT, 3); eye(c, 0, 0, 8, '#e23b4e'); text(c, 'ME', 0, 16, 11, '#fff', OUT, 3); } poly(c, [[17, 24], [9, 24], [17, 16]], '#cbb98a', OUT, 1.2); ell(c, 0, -22, 1.6, 1.6, '#e23b4e', OUT, .8); c.restore(); }
   function wChalk(c, x) { rr(c, x - 27, -116, 54, 66, 3, '#a06a45', OUT, 2); rr(c, x - 23, -112, 46, 58, 1, '#2c4a44', OUT, 1.4); text(c, 'MENU', x, -104, 11, '#fff3c4'); [['BRAIN', '5'], ['GOO', '8'], ['TOES', '12']].forEach(function (m, i) { c.font = '8px ' + FONT; c.textAlign = 'left'; c.fillStyle = ['#ff9fc0', '#b5f58a', '#ffcf7a'][i]; c.fillText(m[0], x - 19, -91 + i * 11); c.textAlign = 'right'; c.fillText('$' + m[1], x + 19, -91 + i * 11); }); line(c, [[x - 18, -60], [x + 6, -61]], '#cfe6dc', 1.4); skull(c, x + 14, -62, .4); }
@@ -377,16 +394,16 @@ window.DH = window.DH || {};
   function rightPlane(c, fn) { tf(c, 1, .5, 0, 1, 0, 0, fn); }
   var WALLCOL = { rundown: '#8a7a5c', diner: '#d9e4ec', purple: '#4a2a6b', brick: '#8a4638', crypt: '#6e6b88', gold: '#f0b93a' };
 
-  function drawRoom(c, W, H, fst, wst, doorY) {
+  function drawRoom(c, W, H, fst, wst, doorY, win) {
     var r = rng(77), x, y, i, T = 130, cap = C(WALLCOL[wst] || WALLCOL.rundown), k = .2; if (doorY === undefined || doorY === null) doorY = Math.floor(H / 2);
     for (y = 0; y < H; y++) for (x = 0; x < W; x++) floorTile(c, fst, x, y, r);
     // ambient occlusion by the walls and a warm pool of light
     poly(c, [P(0, 0), P(W, 0), P(W, .5), P(.5, .5), P(.5, H), P(0, H)], 'rgba(40,10,70,.2)', null); poly(c, [P(0, 0), P(W, 0), P(W, .2), P(.2, .2), P(.2, H), P(0, H)], 'rgba(40,10,70,.22)', null);
     c.save(); c.beginPath(); [P(0, 0), P(W, 0), P(W, H), P(0, H)].forEach(function (p, i) { if (i) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); c.clip(); var m = P(W / 2, H / 2); c.translate(m[0], m[1]); c.scale(1, .5); halo(c, 0, 0, (W + H) * 26, '255,205,120', .22); c.restore();
     // left wall
-    leftPlane(c, H, function () { wallPaint(c, wst, H * 48, T, rng(5)); c.fillStyle = 'rgba(35,8,65,.24)'; c.fillRect(0, -T, H * 48, T); if (H >= 9) { var e = (H * 48 - 250) / 4; wWindow(c, e, r); wWindow(c, H * 48 - e, r); } if (H >= 13) { wPoster(c, H * 24 - 125 - 26, 1); wPoster(c, H * 24 + 125 + 26, 2); } c.beginPath(); c.rect(0, -T, H * 48, T); fs(c, null); });
+    leftPlane(c, H, function () { wallPaint(c, wst, H * 48, T, rng(5)); c.fillStyle = 'rgba(35,8,65,.24)'; c.fillRect(0, -T, H * 48, T); if (H >= 9) { var e = (H * 48 - 250) / 4; wWindow(c, e, r, win); wWindow(c, H * 48 - e, r, win); } if (H >= 13) { wPoster(c, H * 24 - 125 - 26, 1); wPoster(c, H * 24 + 125 + 26, 2); } c.beginPath(); c.rect(0, -T, H * 48, T); fs(c, null); });
     // right wall
-    rightPlane(c, function () { wallPaint(c, wst, W * 48, T, rng(9)); var n = Math.floor(W * 48 / 70), s = W * 48 / n, seq = ['window', 'chalk', 'lamp', 'window', 'poster', 'lamp', 'window', 'poster', 'lamp', 'window']; for (i = 0; i < n; i++) { var q = seq[i % seq.length], cx = (i + .5) * s; if (q === 'window') wWindow(c, cx, r); else if (q === 'chalk') wChalk(c, cx); else if (q === 'lamp') wLamp(c, cx); else wPoster(c, cx, i); } c.beginPath(); c.rect(0, -T, W * 48, T); fs(c, null); });
+    rightPlane(c, function () { wallPaint(c, wst, W * 48, T, rng(9)); var n = Math.floor(W * 48 / 70), s = W * 48 / n, seq = ['window', 'chalk', 'lamp', 'window', 'poster', 'lamp', 'window', 'poster', 'lamp', 'window']; for (i = 0; i < n; i++) { var q = seq[i % seq.length], cx = (i + .5) * s; if (q === 'window') wWindow(c, cx, r, win); else if (q === 'chalk') wChalk(c, cx); else if (q === 'lamp') wLamp(c, cx); else wPoster(c, cx, i); } c.beginPath(); c.rect(0, -T, W * 48, T); fs(c, null); });
     // caps and wall ends
     poly(c, [P(-k, -k, T), P(W, -k, T), P(W, 0, T), P(0, 0, T), P(0, H, T), P(-k, H, T)], cap.t); poly(c, [P(-k, H, 0), P(0, H, 0), P(0, H, T), P(-k, H, T)], cap.l); poly(c, [P(W, -k, 0), P(W, 0, 0), P(W, 0, T), P(W, -k, T)], cap.r);
     line(c, [P(0, 0, T), P(0, 0, 0)], OUT, 2.2);
@@ -447,7 +464,7 @@ window.DH = window.DH || {};
     var L = []; function add(x, y, f) { L.push([x + y, x, y, f]); }
     for (i = 0; i < (X1 - X0) * (Y1 - Y0) * .26; i++) {
       x = X0 + 1 + r() * (X1 - X0 - 2); y = Y0 + 1 + r() * (Y1 - Y0 - 2); var k = r(), sd = Math.floor(r() * 1e6), h = k < .2 ? 130 : k < .48 ? 46 : 26;
-      if (x > W - .5 && x < R1 + .5) continue; if (x > -.6 && x < W + .5 && y > -.6 && y < H + .7) continue; if (y > H && x < W && h > (y - H - .25) * 48) continue; if (L.some(function (o) { return Math.abs(o[1] - x) + Math.abs(o[2] - y) < .95; })) continue;
+      if (x > W - .5 && x < R1 + .5) continue; if (x > -.6 && x < W + .5 && y > -.6 && y < H + 2.3) continue; /* keeps the staff nap spot clear */ if (y > H && x < W && h > (y - H - .25) * 48) continue; if (L.some(function (o) { return Math.abs(o[1] - x) + Math.abs(o[2] - y) < .95; })) continue;
       (function (k, sd) { add(x, y, k < .2 ? function () { tree(c, sd, .8 + (sd % 40) / 100); } : k < .48 ? function () { tomb(c, sd % 3); } : k < .68 ? function () { pumpkin(c, .75 + (sd % 50) / 100, sd % 2); } : k < .88 ? function () { shroom(c, ['#e23b4e', '#8d4fc7', '#2ec4b6'][sd % 3]); } : sd % 2 ? function () { bone(c, -9, 0, 8, -5, 3.6); skull(c, 12, 2, .7); } : function () { ell(c, 0, 0, 14, 8, '#8d86a6'); ell(c, -4, -3, 5, 2, '#c9c2d6', null); ell(c, 11, 3, 6, 4, '#77708f', OUT, 1.6); }); })(k, sd);
     }
     for (y = Y0 + 1; y < Y1 - 1; y += 1) if (r() > .22) add(R1 + .55, y, fence.bind(null, c));
@@ -466,7 +483,13 @@ window.DH = window.DH || {};
     hasDynamic: function (id) { return !!D[id]; },
     drawChairFront: function (c, id, rot) { rot = norm(rot); if (rot < 2 || id.indexOf('chair_') !== 0) return; c.save(); chairBack(c, id, rot); c.restore(); },
     drawGround: function (c, W, H, doorY) { c.save(); drawGround(c, W, H, doorY); c.restore(); },
-    drawRoom: function (c, W, H, f, wl, doorY) { c.save(); drawRoom(c, W, H, f || 'cracked', wl || 'rundown', doorY); c.restore(); },
+    drawRoom: function (c, W, H, f, wl, doorY, win) { c.save(); drawRoom(c, W, H, f || 'cracked', wl || 'rundown', doorY, win); c.restore(); },
+    drawWindowSwatch: function (c, st) { c.save(); c.scale(1.05, 1.05); c.translate(0, 86); wWindow(c, 0, rng(4), st); c.restore(); },
+    // hanging sign by the entrance, origin on the ground at the middle of the doorway
+    drawOpenSign: function (c, open, t) {
+      c.save(); if (!open) { var a = P(0, -.5), b = P(0, .5); [-20, -38].forEach(function (z) { line(c, [[a[0], a[1] + z], [b[0], b[1] + z]], OUT, 8); line(c, [[a[0], a[1] + z], [b[0], b[1] + z]], '#ffcf3a', 4.6); }); }
+      c.translate(0, -58 + Math.sin(t * 1.6)); line(c, [[-20, -12], [0, -26], [20, -12]], OUT, 2.4); rr(c, -33, -13, 66, 26, 6, open ? '#4fa62a' : '#d8362e', OUT, 2.6); text(c, open ? 'OPEN' : 'CLOSED', 0, 1, open ? 16 : 13, '#fff', OUT, 3.4); c.restore();
+    },
     drawSign: function (c, W, H, t, on) { c.save(); drawSign(c, W, H, t || 0, on !== false); c.restore(); },
     drawDoorPost: function (c, which, t) { c.save(); drawDoorPost(c, which, t || 0); c.restore(); },
     floorStyles: ['cracked', 'checker', 'teal', 'wood', 'slime', 'marble'],

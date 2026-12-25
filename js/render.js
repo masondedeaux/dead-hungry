@@ -28,7 +28,7 @@ DH.Render = (() => {
     const x0 = -(h + 11) * 48, x1 = (w + 13) * 48, y0 = -11 * 24 - 200, y1 = (w + h + 13) * 24;
     bg = document.createElement('canvas'); bg.width = (x1 - x0) * sc; bg.height = (y1 - y0) * sc; const g = bg.getContext('2d'); g.scale(sc, sc); g.translate(-x0, -y0);
     guard(() => { g.save(); F.drawGround(g, w, h, G.doorY); g.restore(); });
-    guard(() => { g.save(); F.drawRoom(g, w, h, S.floor, S.wall, G.doorY); g.restore(); });
+    guard(() => { g.save(); F.drawRoom(g, w, h, S.floor, S.wall, G.doorY, S.window); g.restore(); });
     bgInfo = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; G.bgDirty = false;
   }
   const sprites = new Map(), SC = 2;
@@ -70,6 +70,7 @@ DH.Render = (() => {
     if (a.kind === 'hunter' && a.state !== 'out') bar(x, y - 100, 44, 7, a.hp / a.maxhp, '#ff5a4a');
     if (z) {
       const zz = R.cam.z > .62;
+      if (a.anim === 'doze') { ctx.save(); ctx.translate(x + 22, y - 98 + Math.sin(R.t * 1.5 + a.id) * 1.5); ctx.fillStyle = '#f4fbff'; ctx.strokeStyle = OUT; ctx.lineWidth = 2; rr(-17, -10, 34, 20, 3); ctx.fill(); ctx.stroke(); text('Zzz', 0, 1, 13, '#3f86a8', 0.01); ctx.restore(); }
       if (a.rage) icon('drumstick', x, y - 112 + Math.sin(R.t * 9) * 4, 32);
       else if (a.prog > 0) bar(x, y - 96, 34, 6, a.prog, '#6fe3ff');
       else if (a.hunger > 78) icon('drumstick', x + 16, y - 100 + Math.sin(R.t * 4) * 2, 20);
@@ -109,8 +110,9 @@ DH.Render = (() => {
     S.items.forEach(i => { if (G.def(i).flat) return; const [a, b] = G.center(i); L.push({ d: a + b, i }); if (G.def(i).cat === 'chair' && i.rot >= 2 && i.user) L.push({ d: a + b + .03, f: i }); });
     [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters, ...G.walkers].forEach(a => L.push({ d: a.x + a.y + .02 + (a.x >= G.W() ? .3 : 0), a }));
     [0, 1].forEach(k => L.push({ d: G.W() + G.doorY + k, p: k + 1 }));
+    L.push({ d: G.W() + G.doorY + 1.01, sign: 1 });
     L.sort((p, q) => p.d - q.d);
-    L.forEach(e => { if (e.i) drawItem(e.i); else if (e.a) drawActor(e.a); else if (e.f) { const [x, y] = P(...G.center(e.f)); drawSprite(e.f.type, e.f.rot, x, y, true); } else { const [x, y] = P(G.W(), G.doorY + e.p - 1); ctx.save(); ctx.translate(x, y); guard(() => F.drawDoorPost(ctx, e.p - 1, R.t)); ctx.restore(); } });
+    L.forEach(e => { if (e.sign) { const [x, y] = P(G.W(), G.doorY + .5); ctx.save(); ctx.translate(x, y); guard(() => F.drawOpenSign(ctx, S.open, R.t)); ctx.restore(); } else if (e.i) drawItem(e.i); else if (e.a) drawActor(e.a); else if (e.f) { const [x, y] = P(...G.center(e.f)); drawSprite(e.f.type, e.f.rot, x, y, true); } else { const [x, y] = P(G.W(), G.doorY + e.p - 1); ctx.save(); ctx.translate(x, y); guard(() => F.drawDoorPost(ctx, e.p - 1, R.t)); ctx.restore(); } });
     if (R.sel && S.items.includes(R.sel)) { const s = R.sel, [w, h] = G.foot(s.type, s.rot); tileDiamond(s.x, s.y, w, h); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe14a'; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.t * 30; ctx.stroke(); ctx.setLineDash([]); }
     if (R.ghost) {
       const g = R.ghost, [w, h] = G.foot(g.type, g.rot), why = G.canPlace(g.type, g.x, g.y, g.rot, g.item); g.why = why; tileDiamond(g.x, g.y, w, h); ctx.fillStyle = why ? 'rgba(255,70,60,.5)' : 'rgba(130,255,90,.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = why ? '#ff5a4a' : '#b9ff6a'; ctx.stroke();

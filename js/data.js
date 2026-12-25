@@ -70,6 +70,10 @@ DH.Data = (() => {
     rundown: { name: 'Condemned', cost: 0, charm: 0 }, diner: { name: 'Retro Diner', cost: 250, charm: 5 }, purple: { name: 'Purple Haze', cost: 500, charm: 9 },
     brick: { name: 'Old Brick', cost: 900, charm: 14 }, crypt: { name: 'Crypt Stone', cost: 1800, charm: 22 }, gold: { name: 'Gilded Doom', cost: 4000, charm: 38 }
   };
+  const windows = {
+    boarded: { name: 'Boarded Up', cost: 0, charm: 0 }, gingham: { name: 'Diner Curtains', cost: 200, charm: 4 }, neon: { name: 'Neon Frames', cost: 500, charm: 9 },
+    stained: { name: 'Stained Skull', cost: 1100, charm: 16 }, gothic: { name: 'Gothic Arch', cost: 2200, charm: 25 }, golden: { name: 'Gilded Glass', cost: 4500, charm: 40 }
+  };
   const expansions = [
     { w: 7, h: 7, cost: 0, lvl: 1 }, { w: 8, h: 8, cost: 400, lvl: 2 }, { w: 9, h: 9, cost: 1200, lvl: 4 }, { w: 10, h: 10, cost: 3000, lvl: 6 },
     { w: 12, h: 11, cost: 7500, lvl: 9 }, { w: 13, h: 13, cost: 18000, lvl: 12 }, { w: 15, h: 15, cost: 45000, lvl: 16 }
@@ -167,5 +171,5 @@ DH.Data = (() => {
     { id: 'caught',   name: 'Dine and Die',      icon: 'warning',    d: 'Catch runaway diners',   tiers: [1, 8, 30, 100],      v: s('caught') }
   ];
   const xpNeed = (l) => Math.round(28 + 34 * Math.pow(l - 1, 1.55) + 18 * (l - 1));
-  return { recipes, ingredients, furniture, floors, walls, expansions, classes, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+  return { recipes, ingredients, furniture, floors, walls, windows, expansions, classes, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
 })();
