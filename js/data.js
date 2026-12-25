@@ -1,0 +1,171 @@
+/* DEAD HUNGRY - all game content lives here. Add a row, get a new thing in game. */
+window.DH = window.DH || {};
+DH.Data = (() => {
+  // lvl unlock, cost to cook, seconds, servings, sell price each, xp on finish, seconds before it spoils on the stove
+  const recipes = {
+    brainburger:     { name: 'Brain Burger',        lvl: 1,  cost: 20,   time: 10,  serv: 8,  price: 8,  xp: 5,   spoil: 90,  desc: 'Medium rare. Extremely thoughtful.' },
+    eyeball_soup:    { name: 'Eyeball Soup',        lvl: 1,  cost: 35,   time: 24,  serv: 15, price: 8,  xp: 10,  spoil: 100, desc: 'It watches you while you eat.' },
+    finger_fries:    { name: 'Finger Fries',        lvl: 2,  cost: 45,   time: 16,  serv: 12, price: 12, xp: 10,  spoil: 90,  desc: 'Finger food, technically.' },
+    toe_jam:         { name: 'Toe Jam Toast',       lvl: 3,  cost: 70,   time: 35,  serv: 20, price: 13, xp: 16,  spoil: 110, desc: 'Spread thick. Do not ask.' },
+    maggot_mac:      { name: 'Maggot Mac & Cheese', lvl: 4,  cost: 110,  time: 50,  serv: 26, price: 16, xp: 24,  spoil: 120, desc: 'The noodles are the still ones.' },
+    spleen_pizza:    { name: 'Spleen Pizza',        lvl: 5,  cost: 170,  time: 40,  serv: 22, price: 24, xp: 30,  spoil: 110, desc: 'Thin crust, thick spleen.' },
+    gut_spaghetti:   { name: 'Gut Spaghetti',       lvl: 6,  cost: 260,  time: 75,  serv: 34, price: 27, xp: 44,  spoil: 140, desc: 'Nonna had a lot of guts.' },
+    slime_sushi:     { name: 'Slime Sushi',         lvl: 8,  cost: 380,  time: 60,  serv: 28, price: 40, xp: 60,  spoil: 90,  desc: 'Fresh from the storm drain.' },
+    bone_ribs:       { name: 'Boneyard Ribs',       lvl: 10, cost: 600,  time: 110, serv: 45, price: 45, xp: 95,  spoil: 180, desc: 'Slow smoked in a crematorium.' },
+    tombstone_steak: { name: 'Tombstone Steak',     lvl: 12, cost: 900,  time: 140, serv: 45, price: 66, xp: 140, spoil: 180, desc: 'Here lies dinner.' },
+    rot_roast:       { name: 'Sunday Rot Roast',    lvl: 14, cost: 1300, time: 220, serv: 70, price: 68, xp: 210, spoil: 260, desc: 'Aged. And aged. And aged.' },
+    embalmed_cake:   { name: 'Embalmed Layer Cake', lvl: 16, cost: 2000, time: 280, serv: 75, price: 95, xp: 310, spoil: 400, desc: 'Will outlive the restaurant.' },
+    ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 30, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
+    truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 150,  time: 45,  serv: 24, price: 55, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
+    midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 400,  time: 90,  serv: 40, price: 90, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
+  };
+  const ingredients = {
+    ghost_pepper: { name: 'Ghost Pepper' }, grave_truffle: { name: 'Grave Truffle' }, moon_salt: { name: 'Moon Salt' }
+  };
+  // cat: table chair stove counter appliance decor. charm raises reputation ceiling and tips.
+  const furniture = {
+    table_crate:   { name: 'Crate Table',      cat: 'table',  cost: 40,   lvl: 1, charm: 0, desc: 'Splinters are free.' },
+    table_diner:   { name: 'Diner Table',      cat: 'table',  cost: 140,  lvl: 2, charm: 2, tip: .08, desc: 'Chrome rim. +8% pay.' },
+    table_tomb:    { name: 'Tomb Table',       cat: 'table',  cost: 420,  lvl: 5, charm: 4, tip: .18, desc: 'Rest your elbows in peace. +18% pay.' },
+    table_neon:    { name: 'Toxic Glass Table',cat: 'table',  cost: 1200, lvl: 9, charm: 7, tip: .32, desc: 'Glows in the dark. +32% pay.' },
+    chair_crate:   { name: 'Crate Chair',      cat: 'chair',  cost: 25,   lvl: 1, charm: 0, desc: 'Point it at a table.' },
+    chair_diner:   { name: 'Diner Chair',      cat: 'chair',  cost: 90,   lvl: 2, charm: 1, pat: .12, desc: 'Comfy vinyl. +12% patience.' },
+    chair_bone:    { name: 'Bone Chair',       cat: 'chair',  cost: 280,  lvl: 5, charm: 3, pat: .25, desc: 'Good back support. +25% patience.' },
+    chair_throne:  { name: 'Crypt Throne',     cat: 'chair',  cost: 850,  lvl: 9, charm: 6, pat: .45, desc: '+45% patience.' },
+    stove_rusty:   { name: 'Rusty Stove',      cat: 'stove',  cost: 180,  lvl: 1, charm: 0, speed: 1,   desc: 'It works. Mostly.' },
+    stove_gas:     { name: 'Gas Range',        cat: 'stove',  cost: 550,  lvl: 4, charm: 1, speed: 1.3, desc: 'Cooks 30% faster.' },
+    stove_cauldron:{ name: 'Witch Cauldron',   cat: 'stove',  cost: 1500, lvl: 7, charm: 4, speed: 1.6, bonus: .15, desc: '60% faster, +15% servings.' },
+    stove_inferno: { name: 'Inferno Oven',     cat: 'stove',  cost: 4200, lvl: 11,charm: 5, speed: 2.1, bonus: .25, desc: '110% faster, +25% servings.' },
+    counter_wood:  { name: 'Wood Counter',     cat: 'counter',cost: 70,   lvl: 1, charm: 0, fresh: 1,   desc: 'Holds one dish.' },
+    counter_steel: { name: 'Steel Counter',    cat: 'counter',cost: 260,  lvl: 3, charm: 1, fresh: 1.5, desc: 'Food stays fresh 50% longer.' },
+    counter_marble:{ name: 'Mausoleum Marble', cat: 'counter',cost: 900,  lvl: 8, charm: 4, fresh: 2.2, desc: 'Food stays fresh 120% longer.' },
+    sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, desc: 'All cleaning 25% faster.' },
+    coffin:        { name: 'Nap Coffin',       cat: 'appliance', cost: 260, lvl: 2, charm: 2, w: 2, h: 1, desc: 'Zombies rest 3x faster here.' },
+    fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, desc: 'All food spoils 35% slower.' },
+    vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 12, desc: 'Earns $12 every 20 seconds.' },
+    jukebox:       { name: 'Boo-kbox',         cat: 'appliance', cost: 750, lvl: 5, charm: 6, max: 2, desc: 'All customers wait 20% longer.' },
+    arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 30, desc: 'Earns $30 every 20 seconds.' },
+    plant_dead:    { name: 'Dead Plant',       cat: 'decor',  cost: 35,   lvl: 1, charm: 2, desc: 'Low maintenance.' },
+    rug_blood:     { name: 'Mystery Stain',    cat: 'decor',  cost: 45,   lvl: 1, charm: 2, flat: true, desc: 'Ketchup. Let us say ketchup.' },
+    barrel_toxic:  { name: 'Toxic Barrel',     cat: 'decor',  cost: 80,   lvl: 2, charm: 3, desc: 'Ambient lighting.' },
+    candles:       { name: 'Seance Candles',   cat: 'decor',  cost: 110,  lvl: 2, charm: 4, desc: 'Romantic. Haunted.' },
+    lamp_lantern:  { name: 'Grave Lantern',    cat: 'decor',  cost: 160,  lvl: 3, charm: 5, desc: 'Lights the way out.' },
+    rug_web:       { name: 'Web Rug',          cat: 'decor',  cost: 180,  lvl: 3, charm: 6, flat: true, desc: 'Ties the tomb together.' },
+    skeleton:      { name: 'Former Manager',   cat: 'decor',  cost: 260,  lvl: 4, charm: 8, desc: 'Still on the payroll.' },
+    gumball:       { name: 'Eyeball Machine',  cat: 'decor',  cost: 320,  lvl: 5, charm: 9, desc: 'One quarter per stare.' },
+    plant_flytrap: { name: 'Hungry Flytrap',   cat: 'decor',  cost: 420,  lvl: 6, charm: 12, desc: 'Do not pet.' },
+    tv:            { name: 'Static TV',        cat: 'decor',  cost: 520,  lvl: 7, charm: 14, desc: 'Nothing good on since the outbreak.' },
+    statue_angel:  { name: 'Weeping Angel',    cat: 'decor',  cost: 800,  lvl: 8, charm: 18, desc: 'Did it just move?' },
+    aquarium:      { name: 'Mutant Aquarium',  cat: 'decor',  cost: 1200, lvl: 9, charm: 24, desc: 'Three eyes, two fish.' },
+    fountain_slime:{ name: 'Slime Fountain',   cat: 'decor',  cost: 2200, lvl: 11, charm: 36, desc: 'Pure class.' },
+    gargoyle:      { name: 'Gargoyle',         cat: 'decor',  brains: 12, lvl: 3, charm: 26, rare: true, desc: 'Rare raid loot.' },
+    disco:         { name: 'Danse Macabre',    cat: 'decor',  brains: 18, lvl: 5, charm: 40, rare: true, desc: 'Rare raid loot. Dead or alive, dance.' },
+    golden_brain:  { name: 'Golden Brain',     cat: 'decor',  brains: 40, lvl: 8, charm: 80, rare: true, desc: 'The ultimate flex.' }
+  };
+  const floors = {
+    cracked: { name: 'Cracked Tile', cost: 0, charm: 0 }, checker: { name: 'Diner Checker', cost: 250, charm: 5 }, teal: { name: 'Teal Bathroom', cost: 450, charm: 9 },
+    wood: { name: 'Coffin Planks', cost: 800, charm: 14 }, slime: { name: 'Slime Flow', cost: 1600, charm: 22 }, marble: { name: 'Mausoleum', cost: 3500, charm: 36 }
+  };
+  const walls = {
+    rundown: { name: 'Condemned', cost: 0, charm: 0 }, diner: { name: 'Retro Diner', cost: 250, charm: 5 }, purple: { name: 'Purple Haze', cost: 500, charm: 9 },
+    brick: { name: 'Old Brick', cost: 900, charm: 14 }, crypt: { name: 'Crypt Stone', cost: 1800, charm: 22 }, gold: { name: 'Gilded Doom', cost: 4000, charm: 38 }
+  };
+  const expansions = [
+    { w: 7, h: 7, cost: 0, lvl: 1 }, { w: 8, h: 8, cost: 400, lvl: 2 }, { w: 9, h: 9, cost: 1200, lvl: 4 }, { w: 10, h: 10, cost: 3000, lvl: 6 },
+    { w: 12, h: 11, cost: 7500, lvl: 9 }, { w: 13, h: 13, cost: 18000, lvl: 12 }, { w: 15, h: 15, cost: 45000, lvl: 16 }
+  ];
+  // spd str en = base stats
+  const classes = {
+    shambler:  { name: 'Shambler',   color: '#7fc24a', perk: 'Dependable. No weaknesses, no dreams.' },
+    runner:    { name: 'Runner',     color: '#c6dd3c', perk: 'Walks 25% faster.' },
+    bruiser:   { name: 'Bruiser',    color: '#6f8f35', perk: '+35% power when raiding and guarding.' },
+    embalmer:  { name: 'Embalmer',   color: '#8fd0d8', perk: 'Tires 40% slower.' },
+    gutbuster: { name: 'Gutbuster',  color: '#e09a3e', perk: 'Cooks 50% faster.' },
+    star:      { name: 'Dead Star',  color: '#c083f0', perk: 'Customers served pay 30% more.' }
+  };
+  const customers = {
+    local:     { name: 'Local',       lvl: 1, w: 10, cls: 'shambler', st: [3, 3, 3], pay: 1,   pat: 1,   cost: 60 },
+    granny:    { name: 'Granny',      lvl: 1, w: 4,  cls: 'shambler', st: [1, 2, 6], pay: 1.1, pat: 1.5, cost: 60 },
+    jogger:    { name: 'Jogger',      lvl: 2, w: 5,  cls: 'runner',   st: [6, 2, 3], pay: 1,   pat: .8,  cost: 140 },
+    hipster:   { name: 'Hipster',     lvl: 2, w: 5,  cls: 'shambler', st: [3, 2, 4], pay: 1.3, pat: .9,  cost: 110 },
+    builder:   { name: 'Builder',     lvl: 3, w: 5,  cls: 'bruiser',  st: [2, 6, 4], pay: 1.4, pat: 1,   cost: 220 },
+    goth:      { name: 'Goth',        lvl: 3, w: 4,  cls: 'embalmer', st: [3, 3, 5], pay: 1.1, pat: 1.3, cost: 200 },
+    nurse:     { name: 'Nurse',       lvl: 4, w: 4,  cls: 'embalmer', st: [4, 3, 6], pay: 1.2, pat: 1,   cost: 280 },
+    inspector: { name: 'Inspector',   lvl: 5, w: 2,  cls: 'shambler', st: [4, 4, 4], pay: 1.5, pat: .7,  cost: 400, repx: 4 },
+    chef:      { name: 'Rival Chef',  lvl: 6, w: 3,  cls: 'gutbuster',st: [4, 4, 5], pay: 1.5, pat: .9,  cost: 600 },
+    celeb:     { name: 'Celebrity',   lvl: 8, w: 2,  cls: 'star',     st: [5, 4, 5], pay: 3,   pat: .7,  cost: 1500, repx: 3 }
+  };
+  const names = ['Mortimer','Gladys','Rotley','Bess','Fester','Doris','Igor','Moldred','Stan','Wilma','Clot','Pustina','Gus','Agnes','Rigor','Hazel','Boyd','Ghoulia','Earl','Maude','Gorey','Phlegm','Lurch','Bridget','Decayla','Norm','Zelda','Hank','Coffina','Creaky','Dreadrick','Ada','Limpy','Marrow','Tibia','Skully','Barnaby','Crispin','Ooze','Petra','Mildew','Otis','Fern','Scabby Abby','Tomb','Urna','Vince','Wanda','Dug','Annie Mated'];
+  const roles = {
+    auto:  { name: 'All-Rounder', icon: 'role_auto',  desc: 'Does a bit of everything, 20% slower.' },
+    cook:  { name: 'Cook',        icon: 'role_cook',  desc: 'Preps, tends stoves (cooks faster) and plates food.' },
+    serve: { name: 'Server',      icon: 'role_serve', desc: 'Carries food to hungry customers.' },
+    clean: { name: 'Cleaner',     icon: 'role_clean', desc: 'Clears plates, spills and spoiled food.' },
+    guard: { name: 'Guard',       icon: 'role_guard', desc: 'Stops hunters, thieves and raging zombies.' },
+    rest:  { name: 'Resting',     icon: 'role_rest',  desc: 'Off the clock, recovering energy.' }
+  };
+  const rivals = [
+    { id: 'sunny',  name: "Sunny's Pancake House", lvl: 2,  def: 16,  cash: [120, 220],   xp: 25,  cd: 120, rec: 25, ingr: ['ghost_pepper'], rare: 'gargoyle', rareP: .06, desc: 'Cheerful. Defenceless. Delicious.' },
+    { id: 'bbq',    name: "Big Bubba's BBQ",       lvl: 4,  def: 34,  cash: [300, 520],   xp: 60,  cd: 180, rec: 35, ingr: ['ghost_pepper', 'grave_truffle'], rare: 'gargoyle', rareP: .1, desc: 'They have tongs and are not afraid to use them.' },
+    { id: 'sushi',  name: 'Sushi Samurai',         lvl: 6,  def: 58,  cash: [700, 1100],  xp: 120, cd: 240, rec: 45, ingr: ['grave_truffle', 'moon_salt'], rare: 'disco', rareP: .1, desc: 'Very sharp knives. Very sharp staff.' },
+    { id: 'french', name: 'Chez Snoot',            lvl: 8,  def: 88,  cash: [1300, 2100], xp: 200, cd: 300, rec: 55, ingr: ['grave_truffle', 'grave_truffle'], rare: 'disco', rareP: .14, desc: 'The waiters wound with words.' },
+    { id: 'crab',   name: "Cap'n Crabby's",        lvl: 11, def: 130, cash: [2600, 4200], xp: 340, cd: 360, rec: 65, ingr: ['moon_salt', 'ghost_pepper'], rare: 'golden_brain', rareP: .08, desc: 'Guarded by one enormous crab.' },
+    { id: 'gold',   name: 'The Golden Fork',       lvl: 14, def: 190, cash: [6000, 9500], xp: 700, cd: 480, rec: 80, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .2, desc: 'Three stars. Zero survivors, ideally.' }
+  ];
+  const perks = {
+    flyers:  { name: 'Creepy Flyers',   icon: 'chart',     max: 6, cost: 150, mult: 2.1, desc: 'Customers arrive 12% faster per level.' },
+    sauce:   { name: 'Secret Sauce',    icon: 'brainburger', max: 6, cost: 220, mult: 2.2, desc: 'All food sells for 8% more per level.' },
+    knives:  { name: 'Sharper Cleavers',icon: 'role_cook', max: 5, cost: 260, mult: 2.2, desc: 'Food cooks 10% faster per level.' },
+    portions:{ name: 'Bigger Buckets',  icon: 'drumstick', max: 5, cost: 300, mult: 2.3, desc: '+10% servings per level.' },
+    bunks:   { name: 'Staff Bunks',     icon: 'staff',     max: 5, cost: 350, mult: 2.4, desc: '+1 zombie employee slot per level.' }
+  };
+  const premium = {
+    energy:  { name: 'Lightning Rod', icon: 'bolt',      brains: 3,  desc: 'Fully re-energise and feed every zombie.' },
+    rush:    { name: 'Rush Hour',     icon: 'speed3',    brains: 4,  desc: 'Triple customers for 60 seconds.' },
+    instant: { name: 'Hellfire',      icon: 'stove',     brains: 2,  desc: 'Finish everything on every stove right now.' },
+    cash_s:  { name: 'Grave Robbery', icon: 'cash',      brains: 5,  desc: 'Cash, scaled to your level.' },
+    crate:   { name: 'Coffin Crate',  icon: 'gift',      brains: 10, desc: 'Random ingredients, decor and cash.' }
+  };
+  const s = (k) => (S) => S.stats[k] || 0;
+  const count = (f) => (S) => S.items.filter(i => f(furniture[i.type], i)).length;
+  const goals = [
+    { t: 'Cook 2 dishes',              n: 2,   v: s('cooked'),  cash: 60 },
+    { t: 'Serve 6 customers',          n: 6,   v: s('served'),  cash: 80, xp: 10 },
+    { t: 'Own 3 tables',               n: 3,   v: count(d => d.cat === 'table'), cash: 75, xp: 10 },
+    { t: 'Infect a customer',          n: 1,   v: s('infected'), brains: 2, xp: 15 },
+    { t: 'Own 4 chairs',               n: 4,   v: count(d => d.cat === 'chair'), cash: 100 },
+    { t: 'Give a zombie a job',        n: 1,   v: s('assigned'), cash: 80 },
+    { t: 'Place 2 decorations',        n: 2,   v: count(d => d.cat === 'decor'), cash: 100, xp: 15 },
+    { t: 'Clean up 10 messes',         n: 10,  v: s('cleaned'), cash: 100, xp: 10 },
+    { t: 'Own 2 stoves',               n: 2,   v: count(d => d.cat === 'stove'), brains: 2, xp: 20 },
+    { t: 'Expand the restaurant',      n: 1,   v: S => S.exp, brains: 3, xp: 30 },
+    { t: 'Train a zombie',             n: 1,   v: s('trained'), cash: 150 },
+    { t: 'Win a raid',                 n: 1,   v: s('raidsWon'), brains: 3, xp: 40 },
+    { t: 'Reach 3 stars',              n: 60,  v: S => Math.floor(S.rep), cash: 300, xp: 30 },
+    { t: 'Serve 60 customers',         n: 60,  v: s('served'),  brains: 3, xp: 40 },
+    { t: 'Buy a shop upgrade',         n: 1,   v: S => Object.values(S.perks).reduce((a, b) => a + b, 0), cash: 250 },
+    { t: 'Employ 4 zombies',           n: 4,   v: S => S.staff.length, brains: 3 },
+    { t: 'Earn $5,000 in total',       n: 5000,v: s('earned'),  brains: 4, xp: 60 },
+    { t: 'Own 8 tables',               n: 8,   v: count(d => d.cat === 'table'), cash: 600, xp: 60 },
+    { t: 'Reach level 8',              n: 8,   v: S => S.level, brains: 5 },
+    { t: 'Win 8 raids',                n: 8,   v: s('raidsWon'), brains: 6, xp: 150 },
+    { t: 'Serve 400 customers',        n: 400, v: s('served'),  brains: 8, xp: 300 },
+    { t: 'Earn $50,000 in total',      n: 50000, v: s('earned'), brains: 12, xp: 600 }
+  ];
+  const achievements = [
+    { id: 'served',   name: 'Bone Appetit',      icon: 'role_serve', d: 'Serve customers',        tiers: [10, 100, 500, 2500], v: s('served') },
+    { id: 'cooked',   name: 'Hell\'s Kitchen',   icon: 'stove',      d: 'Cook dishes',            tiers: [5, 30, 120, 500],    v: s('cooked') },
+    { id: 'infected', name: 'Going Viral',       icon: 'bite',       d: 'Infect customers',       tiers: [1, 4, 10, 25],       v: s('infected') },
+    { id: 'earned',   name: 'Dead Presidents',   icon: 'cash',       d: 'Earn cash',              tiers: [1000, 10000, 100000, 1e6], v: s('earned') },
+    { id: 'cleaned',  name: 'Filthy Habits',     icon: 'broom',      d: 'Clean up messes',        tiers: [15, 100, 500, 2000], v: s('cleaned') },
+    { id: 'raids',    name: 'Food Fighter',      icon: 'role_guard', d: 'Win raids',              tiers: [1, 5, 20, 75],       v: s('raidsWon') },
+    { id: 'level',    name: 'Over the Hill',     icon: 'xp',         d: 'Reach a level',          tiers: [3, 7, 12, 20],       v: S => S.level },
+    { id: 'charm',    name: 'Interior Decorator',icon: 'couch',      d: 'Reach a charm score',    tiers: [15, 60, 160, 400],   v: S => DH.Game ? DH.Game.charm() : 0 },
+    { id: 'craving',  name: 'Mind Reader',       icon: 'heart',      d: 'Satisfy cravings',       tiers: [5, 40, 200, 800],    v: s('cravings') },
+    { id: 'hunters',  name: 'Hunted the Hunter', icon: 'skull',      d: 'Defeat zombie hunters',  tiers: [1, 5, 20, 60],       v: s('hunters') },
+    { id: 'trained',  name: 'Dead Lifts',        icon: 'muscle',     d: 'Train zombies',          tiers: [1, 10, 40, 120],     v: s('trained') },
+    { id: 'caught',   name: 'Dine and Die',      icon: 'warning',    d: 'Catch runaway diners',   tiers: [1, 8, 30, 100],      v: s('caught') }
+  ];
+  const xpNeed = (l) => Math.round(28 + 34 * Math.pow(l - 1, 1.55) + 18 * (l - 1));
+  return { recipes, ingredients, furniture, floors, walls, expansions, classes, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+})();

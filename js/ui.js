@@ -1,0 +1,282 @@
+/* DEAD HUNGRY - HUD, panels, build mode, tutorial and boot. */
+window.DH = window.DH || {};
+DH.UI = (() => {
+  const G = DH.Game, D = DH.Data, R = DH.Render, I = DH.Icons, C = DH.Chars, $ = s => document.querySelector(s), U = {};
+  const ic = (id, s = 32) => `<img class="ic" draggable="false" alt="" style="width:${s}px;height:${s}px" src="${I.url(id, 96)}">`;
+  const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e5 ? Math.floor(n / 1000) + 'k' : Math.floor(n).toLocaleString('en-US');
+  const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const urls = {};
+  const canvasUrl = (key, size, f) => { if (urls[key]) return urls[key]; const c = document.createElement('canvas'); c.width = c.height = size * 2; const g = c.getContext('2d'); g.scale(2, 2); g.translate(size / 2, size / 2); try { f(g); } catch (e) { console.warn(key, e); } return urls[key] = c.toDataURL(); };
+  const furnUrl = (t, rot = 0) => canvasUrl('f' + t + rot, 100, g => { const d = D.furniture[t], s = d.w ? .72 : .82; g.translate(0, d.flat ? 0 : 26); g.scale(s, s); DH.Furn.draw(g, t, rot); if (DH.Furn.hasDynamic(t)) DH.Furn.drawDynamic(g, t, rot, 1, { active: false, on: true }); });
+  const swatch = (k, id) => canvasUrl('s' + k + id, 100, g => (k === 'floor' ? DH.Furn.drawFloorSwatch : DH.Furn.drawWallSwatch)(g, id));
+  const face = (z, s = 80) => canvasUrl('z' + z.id + (z.role || '') + (z.kind || ''), 100, g => { const l = Object.assign({}, z.look, z.kind === 'staff' ? { skinTone: z.cls, role: z.role } : {}); C.portrait(g, l, z.kind === 'staff', 98, .5, 'happy'); });
+  const furnImg = t => `<img class="fi" draggable="false" alt="" src="${furnUrl(t, D.furniture[t].cat === 'table' ? 0 : 1)}">`;
+  const lootImg = l => l.furn ? furnImg(l.furn) : l.look ? `<img class="fi" alt="" src="${canvasUrl('L' + l.look, 100, g => C.portrait(g, C.randomLook(l.look, () => .4), false, 96, .5, 'happy'))}">` : l.building ? `<img class="fi" alt="" src="${canvasUrl('B' + l.building, 100, g => DH.MapArt.drawBuilding(g, l.building, 98, 1, {}))}">` : ic(l.icon, 56);
+  const btn = (a, label, cls = '', dis) => `<button class="btn ${cls}" data-a="${a}" ${dis ? 'aria-disabled="true"' : ''}>${label}</button>`;
+  const cost = (n, cur = 'cash') => `${ic(cur === 'cash' ? 'cash' : 'brain', 20)}<b>${fmt(n)}</b>`;
+  let panel = null, panelArg = null, tab = {}, paused = false, map = null, scene = null;
+
+  /* ---------- HUD ---------- */
+  function hud() {
+    $('#hud').innerHTML = `
+      <div class="lvl" id="h-lvl"><div class="lvlnum"><span id="v-lvl"></span></div><div class="xpbar"><i id="v-xpb"></i><em id="v-xp"></em></div></div>
+      <button class="pill" id="h-cash" data-a="open:shop">${ic('cash', 34)}<span id="v-cash"></span></button>
+      <button class="pill pink" id="h-brain" data-a="open:shop:premium">${ic('brain', 34)}<span id="v-brain"></span></button>
+      <button class="pill gold" id="h-rep" data-a="open:trophy:stats"><span id="v-stars"></span></button>
+      <span class="grow"></span>
+      <button class="rnd" data-a="pause" id="b-pause" title="Pause">${ic('pause', 30)}</button><button class="rnd" data-a="speed" id="b-speed" title="Game speed"></button>
+      <button class="rnd" data-a="open:trophy" title="Achievements">${ic('trophy', 32)}</button><button class="rnd" data-a="open:settings" title="Settings">${ic('settings', 32)}</button>`;
+    $('#bar').innerHTML = [['build', 'Build', 'build'], ['recipes', 'Recipes', 'recipes'], ['staff', 'Employees', 'staff'], ['map', 'Map', 'map'], ['shop', 'Shop', 'shop']].map(([k, n, i]) => `<button class="tool t-${k}" id="t-${k}" data-a="open:${k}">${ic(i, 58)}<span>${n}</span><i class="dot" id="d-${k}"></i></button>`).join('');
+    R.cashEl = $('#h-cash'); R.onCoin = () => { const e = $('#h-cash'); e.classList.remove('bump'); void e.offsetWidth; e.classList.add('bump'); };
+  }
+  const set = (id, v) => { const e = $(id); if (e && e._v !== v) { e._v = v; e.innerHTML = v; } };
+  let shown = null;
+  function tickHud() {
+    const S = G.S; shown = shown === null ? S.cash : Math.abs(S.cash - shown) < 2 ? S.cash : shown + (S.cash - shown) * .25;
+    set('#v-cash', '$' + fmt(shown)); set('#v-brain', fmt(S.brains)); set('#v-lvl', '' + S.level); const need = D.xpNeed(S.level); set('#v-xp', Math.floor(S.xp) + ' / ' + need); $('#v-xpb').style.width = S.xp / need * 100 + '%';
+    const st = Math.round(S.rep / 10) / 2; set('#v-stars', [1, 2, 3, 4, 5].map(i => ic(st >= i - .25 ? 'star' : 'star_empty', 20)).join(''));
+    set('#b-pause', ic(paused ? 'play' : 'pause', 30)); set('#b-speed', ic('speed' + S.set.speed, 32));
+    $('#d-map').hidden = !D.rivals.some(r => S.level >= r.lvl && !((S.rivals[r.id] || {}).cd > 0)) || S.staff.every(z => z.away > 0); $('#d-staff').hidden = !S.staff.some(z => z.hunger > 78 || z.rage || z.e < 8);
+    const inv = Object.values(S.inv).some(v => v > 0); $('#d-build').hidden = !inv; $('#d-shop').hidden = $('#d-recipes').hidden = true;
+    const gs = G.activeGoals(); set('#goals', S.tut < 90 ? '' : gs.map(({ i, g, v }) => `<button class="goal ${v >= g.n ? 'done' : ''}" data-a="goal:${i}">${ic(v >= g.n ? 'gift' : 'goal', 28)}<span><b>${g.t}</b><small>${v >= g.n ? 'Tap to claim!' : fmt(v) + ' / ' + fmt(g.n)}</small></span><em>${g.brains ? ic('brain', 17) + g.brains : ic('cash', 17) + g.cash}</em></button>`).join(''));
+    $('#paused').hidden = !(paused && !panel); $('#rush').hidden = !(G.rush > 0); if (G.rush > 0) set('#rush', ic('speed3', 26) + ' RUSH HOUR ' + Math.ceil(G.rush) + 's');
+  }
+
+  /* ---------- toasts ---------- */
+  U.toast = ({ msg, icon, kind }) => { const e = document.createElement('div'); e.className = 'toast ' + (kind || ''); e.innerHTML = (icon ? ic(icon, 28) : '') + `<span>${msg}</span>`; const box = $('#toasts'); [...box.children].filter(c => c.textContent === e.textContent).forEach(c => c.remove()); box.append(e); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => e.classList.add('out'), 2800); setTimeout(() => e.remove(), 3200); };
+
+  /* ---------- panels ---------- */
+  const views = {
+    recipes(stove) {
+      const S = G.S, l = Object.entries(D.recipes).sort((a, b) => (!!a[1].ingr - !!b[1].ingr) || a[1].lvl - b[1].lvl);
+      return { title: stove ? 'What\'s Cooking?' : 'Cook Book', icon: 'recipes', body: `<div class="ingr">${Object.keys(D.ingredients).map(k => `<span>${ic(k, 28)}${S.ingr[k] || 0}</span>`).join('')}<small>Ingredients come from raids</small></div><div class="grid recipes">` + l.map(([k, r]) => {
+        const lock = !G.known(k), inf = stove ? G.cookInfo(stove, k) : { time: r.time, serv: r.serv }, miss = r.ingr && Object.keys(r.ingr).some(g => (S.ingr[g] || 0) < r.ingr[g]), rev = inf.serv * G.price(k);
+        return `<div class="card ${lock ? 'locked' : ''} ${r.ingr ? 'special' : ''}"><div class="dish">${ic(k, 74)}</div><h3>${r.name}</h3><p>${lock ? 'Unlocks at level ' + r.lvl : r.desc}</p><div class="stats"><span>${ic('clock', 17)}${mmss(inf.time)}</span><span>${ic('drumstick', 17)}${inf.serv}</span><span>${ic('coin', 17)}$${G.price(k)} each</span><span>${ic('xp', 17)}${r.xp}</span></div>${r.ingr ? `<div class="need">${Object.entries(r.ingr).map(([g, n]) => `<span class="${(S.ingr[g] || 0) < n ? 'bad' : ''}">${ic(g, 20)}${n}</span>`).join('')}</div>` : ''}<div class="profit">Sells for $${fmt(rev)}</div>${lock ? `<div class="btn off">${ic('lock', 20)} Level ${r.lvl}</div>` : stove ? btn('cook:' + k, 'Cook ' + cost(r.cost), 'green', S.cash < r.cost || miss) : btn('cookany:' + k, 'Cook ' + cost(r.cost), 'green', S.cash < r.cost || miss)}</div>`;
+      }).join('') + '</div>' };
+    },
+    build() {
+      const S = G.S, cats = [['table', 'Tables', 'table'], ['chair', 'Chairs', 'chair'], ['stove', 'Stoves', 'stove'], ['counter', 'Counters', 'plate'], ['appliance', 'Appliances', 'fridge'], ['decor', 'Decor', 'plant'], ['style', 'Floor & Walls', 'floor'], ['expand', 'Expand', 'expand']], cur = tab.build || 'table';
+      let b = '';
+      if (cur === 'style') b = ['floor', 'wall'].map(k => Object.entries(D[k + 's']).map(([id, s]) => `<div class="card slim"><img class="fi" alt="" src="${swatch(k, id)}"><h3>${s.name}</h3><p>Charm +${s.charm}</p>${S[k] === id ? '<div class="btn off">In use</div>' : btn('style:' + k + ':' + id, S.owned[id] ? 'Use' : cost(s.cost), 'green', !S.owned[id] && S.cash < s.cost)}</div>`).join('')).join('');
+      else if (cur === 'expand') { const n = D.expansions[S.exp + 1]; b = n ? `<div class="card wide">${ic('expand', 90)}<h3>${G.W()}x${G.H()} to ${n.w}x${n.h}</h3><p>More floor, more seats, more victims. Also adds 1 zombie slot.</p>${S.level < n.lvl ? `<div class="btn off">${ic('lock', 20)} Level ${n.lvl}</div>` : btn('expand', 'Expand ' + cost(n.cost), 'green', S.cash < n.cost)}</div>` : '<div class="card wide"><h3>Fully expanded!</h3><p>You own the whole block.</p></div>'; }
+      else b = Object.entries(D.furniture).filter(([, f]) => f.cat === cur).map(([k, f]) => { const own = S.inv[k] || 0, p = G.priceOf(k), have = S.items.filter(i => i.type === k).length, lock = S.level < f.lvl && !own, full = f.max && have >= f.max; return `<div class="card slim ${lock ? 'locked' : ''} ${f.rare ? 'special' : ''}">${furnImg(k)}${own ? `<i class="own">x${own} free</i>` : ''}<h3>${f.name}</h3><p>${f.desc}${f.charm ? `<br><b class="charm">Charm +${f.charm}</b>` : ''}</p>${lock ? `<div class="btn off">${ic('lock', 20)} Level ${f.lvl}</div>` : full ? '<div class="btn off">Max owned</div>' : btn('buy:' + k, own ? 'Place' : cost(p.n, p.cur), 'green', !own && S[p.cur] < p.n)}</div>`; }).join('');
+      return { title: 'Build', icon: 'build', dock: true, tabs: cats.map(([k, n, i]) => [k, n, i === 'plate' ? 'role_serve' : i]), cur, body: `<div class="row">${b}</div>`, foot: `<span>Tap furniture to move, rotate or sell it.</span><b class="charm">Charm ${G.charm()} &middot; max reputation ${(G.repCap() / 20).toFixed(1)} stars</b>` };
+    },
+    staff(id) {
+      const S = G.S, z = S.staff.find(z => z.id === id);
+      if (z) {
+        const st = (k, n, i) => `<div class="st">${ic(i, 26)}<span>${n}</span><div class="mb"><i style="width:${z[k] * 5}%"></i></div><b>${z[k]}</b>${btn('train:' + z.id + ':' + k, '+1', 'green sm', S.cash < G.trainCost(z))}</div>`;
+        return { title: z.name, icon: 'staff', back: 'staff', body: `<div class="char"><div class="portrait" style="--c:${D.classes[z.cls].color}"><img alt="" src="${face(z)}"><b>${D.classes[z.cls].name}</b><small>${D.classes[z.cls].perk}</small></div><div class="cs"><div class="st">${ic('bolt', 26)}<span>Energy</span><div class="mb y"><i data-live="e:${z.id}" style="width:${z.e}%"></i></div></div><div class="st">${ic('drumstick', 26)}<span>Hunger</span><div class="mb r"><i data-live="hunger:${z.id}" style="width:${z.hunger}%"></i></div></div>${st('spd', 'Speed', 'shoe')}${st('str', 'Strength', 'muscle')}${st('en', 'Stamina', 'heart')}<p class="tc">Training costs ${cost(G.trainCost(z))} &middot; Raid power <b>${Math.round(G.power(z))}</b></p></div></div>
+          <h4>Assign a job</h4><div class="roles">${Object.entries(D.roles).map(([k, r]) => `<button class="role ${z.role === k ? 'on' : ''}" data-a="role:${z.id}:${k}">${ic(r.icon, 44)}<b>${r.name}</b></button>`).join('')}</div><p class="rd">${D.roles[z.role].desc}</p>
+          <div class="acts">${btn('feed:' + z.id, 'Feed ' + cost(G.feedCost(z)), 'orange')}${z.away > 0 ? '<div class="btn off">Out on a raid</div>' : z.resting || (z.task && z.task.name === 'rest') ? btn('wake:' + z.id, 'Wake up', 'green') : btn('nap:' + z.id, 'Take a nap', 'purple')}${S.staff.length > 1 ? btn('fire:' + z.id, 'Bury', 'red') : ''}</div>` };
+      }
+      return { title: 'Employees', icon: 'staff', body: `<p class="lead">${S.staff.length} / ${G.staffCap()} zombies. Tap a customer in the restaurant to infect them. Gold rings mark prime specimens.</p><div class="grid staffl">` + S.staff.map(z => `<button class="scard" data-a="open:staff:${z.id}" style="--c:${D.classes[z.cls].color}"><img alt="" src="${face(z)}"><div><h3>${z.name}</h3><small>${D.classes[z.cls].name} &middot; ${z.away > 0 ? 'Raiding' : z.rage ? 'RAGING!' : D.roles[z.role].name}</small><div class="mb y"><i data-live="e:${z.id}" style="width:${z.e}%"></i></div><div class="mb r"><i data-live="hunger:${z.id}" style="width:${z.hunger}%"></i></div><p>${ic('shoe', 16)}${z.spd} ${ic('muscle', 16)}${z.str} ${ic('heart', 16)}${z.en}</p></div></button>`).join('') + (S.staff.length < G.staffCap() ? `<div class="scard empty">${ic('bite', 54)}<div><h3>Open grave</h3><small>Infect a customer to fill this slot.</small></div></div>` : '') + '</div>' };
+    },
+    customer(a) {
+      const c = D.customers[a.type], cl = D.classes[c.cls], b = (n, i, v) => `<div class="st">${ic(i, 26)}<span>${n}</span><div class="mb"><i style="width:${v * 10}%"></i></div><b>${v}</b></div>`;
+      return { title: a.name, icon: 'bite', small: true, body: `<div class="char"><div class="portrait" style="--c:${a.prime ? '#ffd84a' : '#f3c89a'}"><img alt="" src="${face(a)}"><b>${a.prime ? 'Prime ' : ''}${c.name}</b><small>Becomes a ${cl.name}</small></div><div class="cs">${b('Speed', 'shoe', a.st[0])}${b('Strength', 'muscle', a.st[1])}${b('Stamina', 'heart', a.st[2])}<p class="tc">${cl.perk}</p></div></div><div class="acts">${btn('infect', ic('bite', 26) + ' Infect ' + cost(a.cost), 'green big', G.S.cash < a.cost)}${btn('close', 'Let them eat', 'purple')}</div><p class="rd">${G.S.staff.length} / ${G.staffCap()} zombie slots used. Biting people upsets the neighbours.</p>` };
+    },
+    map() { return { title: 'Rotwood', icon: 'map', full: true, body: '<canvas id="mapc"></canvas><div class="mtip">Tap a rival restaurant to plan a raid</div>' }; },
+    raid(id) {
+      const S = G.S, r = D.rivals.find(r => r.id === id), st = S.rivals[id] || { cd: 0, wins: 0 }, av = S.staff.filter(z => z.away <= 0 && !z.rage), team = (tab.team || []).map(i => av.find(z => z.id === i)).filter(Boolean), ch = G.raidChance(r, team), lock = S.level < r.lvl; tab.team = team.map(z => z.id);
+      return { title: r.name, icon: 'role_guard', back: 'map', body: `<div class="raidtop"><img alt="" src="${canvasUrl('B' + id, 100, g => DH.MapArt.drawBuilding(g, id, 98, 1, {}))}"><div><p>${r.desc}</p><p>Defence <b>${r.def}</b> &middot; Wins <b>${st.wins}</b></p><div class="need"><span>${ic('cash', 22)}$${r.cash[0]} to $${r.cash[1]}</span>${[...new Set(r.ingr)].map(g => `<span>${ic(g, 22)}</span>`).join('')}<span class="rare">${furnImg(r.rare)} ${st.wins < 3 ? 'on win 3' : 'rare'}</span></div></div></div>${lock ? `<div class="btn off big">${ic('lock', 24)} Unlocks at level ${r.lvl}</div>` : `<h4>Choose up to 3 raiders</h4><div class="team">${av.map(z => `<button class="tm ${tab.team.includes(z.id) ? 'on' : ''}" data-a="team:${id}:${z.id}"><img alt="" src="${face(z)}"><b>${z.name}</b><small>Power ${Math.round(G.power(z))}</small></button>`).join('') || '<p>Everyone is out or out of control.</p>'}</div><div class="chance"><span>Success chance</span><div class="mb big ${ch > .65 ? '' : ch > .4 ? 'y' : 'r'}"><i style="width:${ch * 100}%"></i></div><b>${Math.round(ch * 100)}%</b></div><p class="rd">Raiders are gone about ${r.rec}s after a win, longer after a loss. Leave someone behind to run the place!</p><div class="acts">${st.cd > 0 ? `<div class="btn off big">Recovering ${mmss(st.cd)}</div>` : btn('raid:' + id, ic('role_guard', 26) + ' RAID!', 'red big', !team.length)}</div>`}` };
+    },
+    shop() {
+      const S = G.S, cur = tab.shop || 'upgrades'; let b;
+      if (cur === 'upgrades') b = Object.entries(D.perks).map(([k, p]) => { const l = S.perks[k] || 0; return `<div class="card">${ic(p.icon, 70)}<h3>${p.name}</h3><p>${p.desc}</p><div class="pips">${Array.from({ length: p.max }, (_, i) => `<i class="${i < l ? 'on' : ''}"></i>`).join('')}</div>${l >= p.max ? '<div class="btn off">Maxed</div>' : btn('perk:' + k, cost(G.perkCost(k)), 'green', S.cash < G.perkCost(k))}</div>`; }).join('');
+      else b = Object.entries(D.premium).map(([k, p]) => `<div class="card special">${ic(p.icon, 70)}<h3>${p.name}</h3><p>${p.desc}</p>${btn('prem:' + k, cost(p.brains, 'brains'), 'pinkb', S.brains < p.brains)}</div>`).join('');
+      return { title: 'Shop', icon: 'shop', tabs: [['upgrades', 'Upgrades', 'chart'], ['premium', 'Brain Bazaar', 'brain']], cur, body: `<div class="grid">${b}</div>`, foot: '<span>Earn brains from levels, goals, achievements and raids. Nothing here costs real money.</span>' };
+    },
+    trophy() {
+      const S = G.S, cur = tab.trophy || 'ach', s = S.stats; let b;
+      if (cur === 'ach') b = '<div class="grid ach">' + D.achievements.map(a => { const n = S.ach[a.id] || 0, max = n >= a.tiers.length, t = a.tiers[Math.min(n, a.tiers.length - 1)], v = Math.min(t, a.v(S)); return `<div class="acard ${n ? 'got' : ''}">${ic(a.icon, 48)}<div><h3>${a.name}</h3><small>${a.d}: ${max ? 'complete!' : fmt(v) + ' / ' + fmt(t)}</small><div class="mb y"><i style="width:${v / t * 100}%"></i></div><div class="tiers">${a.tiers.map((_, i) => ic(i < n ? 'star' : 'star_empty', 17)).join('')}${max ? '' : `<em>${ic('brain', 15)}${1 + n * 2}</em>`}</div></div></div>`; }).join('') + '</div>';
+      else b = `<div class="statl">${[['Customers served', s.served], ['Cravings satisfied', s.cravings], ['Customers lost', s.lost], ['Dishes cooked', s.cooked], ['Total earned', '$' + fmt(s.earned || 0)], ['Messes cleaned', s.cleaned], ['People infected', s.infected], ['Raids won', (s.raidsWon || 0) + ' of ' + (s.raids || 0)], ['Hunters beaten', s.hunters], ['Charm', G.charm()], ['Reputation', (S.rep / 20).toFixed(1) + ' of ' + (G.repCap() / 20).toFixed(1) + ' max'], ['Time played', mmss(S.time)]].map(([k, v]) => `<div><span>${k}</span><b>${v || 0}</b></div>`).join('')}</div><p class="rd">Reputation is capped by charm. Decorate to raise the ceiling.</p>`;
+      return { title: 'Hall of Infamy', icon: 'trophy', tabs: [['ach', 'Achievements', 'trophy'], ['stats', 'Statistics', 'chart']], cur, body: b };
+    },
+    settings() { const s = G.S.set; return { title: 'Settings', icon: 'settings', small: true, body: `<div class="sets"><button data-a="tog:sfx">${ic(s.sfx ? 'sound_on' : 'sound_off', 46)}<b>Sound ${s.sfx ? 'on' : 'off'}</b></button><button data-a="tog:music">${ic(s.music ? 'music_on' : 'music_off', 46)}<b>Music ${s.music ? 'on' : 'off'}</b></button><button data-a="speed">${ic('speed' + s.speed, 46)}<b>Speed ${s.speed}x</b></button><button data-a="retut">${ic('hand', 46)}<b>Replay tutorial</b></button></div><p class="rd">Drag to look around, scroll or pinch to zoom. Space pauses, 1 to 3 set speed, R rotates, Esc closes.<br>The game saves itself every few seconds.</p><div class="acts">${btn('save', 'Save now', 'green')}${btn(tab.sure ? 'reset!' : 'reset', tab.sure ? 'Tap again to erase everything' : 'Erase save', 'red')}</div>` }; }
+  };
+  U.open = (name, arg) => {
+    if (scene) return; if (name !== panel) tab.sure = false; if (R.ghost) cancelGhost(); if (panel !== 'raid' && name === 'raid') tab.team = [];
+    panel = name; panelArg = arg; R.build = name === 'build'; if (!R.build) hideSel(); render(); G.sfx('click'); emitTut('open:' + name); $('#bar').classList.toggle('hide', name === 'build');
+  };
+  U.close = () => { panel = null; panelArg = null; map = null; R.build = false; R.selActor = null; hideSel(); $('#panel').innerHTML = ''; $('#panel').className = ''; $('#bar').classList.remove('hide'); emitTut('close'); };
+  function render() {
+    if (!panel) return; const old = $('#panel .pbody'), sc = old ? old.scrollTop : 0, r0 = $('#panel .row'), sl = r0 ? r0.scrollLeft : 0;
+    const v = views[panel](panelArg), same = $('#panel').dataset.k === panel + (v.cur || '');
+    $('#panel').className = 'on ' + (v.dock ? 'dock' : v.full ? 'full' : v.small ? 'small' : ''); $('#panel').dataset.k = panel + (v.cur || '');
+    $('#panel').innerHTML = `<div class="win ${same ? '' : 'pop'}"><div class="phead">${v.back ? `<button class="rnd bk" data-a="open:${v.back}">${ic('back', 28)}</button>` : ic(v.icon, 44)}<h2>${v.title}</h2><button class="rnd x" data-a="close" aria-label="Close">${ic('close', 30)}</button></div>${v.tabs ? `<div class="tabs">${v.tabs.map(([k, n, i]) => `<button class="${k === v.cur ? 'on' : ''}" data-a="tab:${panel}:${k}">${ic(i, 26)}<span>${n}</span></button>`).join('')}</div>` : ''}<div class="pbody">${v.body}</div>${v.foot ? `<div class="pfoot">${v.foot}</div>` : ''}</div>`;
+    if (same) { $('#panel .pbody').scrollTop = sc; const r = $('#panel .row'); if (r) r.scrollLeft = sl; }
+    const row = $('#panel .row'); if (row) row.addEventListener('wheel', e => { if (e.deltaY) { row.scrollLeft += e.deltaY; e.preventDefault(); } }, { passive: false });
+    if (panel === 'map') initMap();
+  }
+  function initMap() {
+    const c = $('#mapc'), g = c.getContext('2d'), all = [{ id: 'home', name: 'Dead Hungry', lvl: 0 }, ...D.rivals]; map = { hover: null };
+    const size = () => { const b = c.parentElement.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(b.width * d)) { c.width = Math.round(b.width * d); c.height = Math.round(b.height * d); } return [b.width, b.height, d]; };
+    const hit = e => { const b = c.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height; return all.map(r => [r, Math.hypot((DH.MapArt.spots[r.id][0] - x) * b.width, (DH.MapArt.spots[r.id][1] - y) * b.height)]).sort((p, q) => p[1] - q[1]).filter(q => q[1] < 80).map(q => q[0])[0]; };
+    map.draw = () => { const [w, h, d] = size(), bs = Math.min(150, w * .24, h * .3); g.setTransform(d, 0, 0, d, 0, 0); DH.MapArt.drawTown(g, w, h, R.t); all.forEach(r => { const [x, y] = DH.MapArt.spots[r.id], st = G.S.rivals[r.id] || {}, lock = G.S.level < r.lvl; g.save(); g.translate(x * w, y * h); DH.MapArt.drawBuilding(g, r.id, bs * (map.hover === r ? 1.1 : 1), R.t, { locked: lock, cooldown: st.cd > 0, hover: map.hover === r }); g.font = '14px "Segoe UI Black","Arial Black",sans-serif'; g.textAlign = 'center'; g.lineJoin = 'round'; const l = (s, yy, f) => { g.lineWidth = 5; g.strokeStyle = '#2a1633'; g.strokeText(s, 0, yy); g.fillStyle = f; g.fillText(s, 0, yy); }; l(r.name, bs * .5 + 8, '#fff3d0'); if (r.id !== 'home') l(lock ? 'Level ' + r.lvl : st.cd > 0 ? mmss(st.cd) : 'Defence ' + r.def, bs * .5 + 25, lock ? '#b9a6c9' : st.cd > 0 ? '#ffb14a' : '#b9ff6a'); g.restore(); }); };
+    c.onpointermove = e => { map.hover = hit(e) || null; c.style.cursor = map.hover ? 'pointer' : 'default'; }; c.onclick = e => { const r = hit(e); if (r) r.id === 'home' ? U.close() : U.open('raid', r.id); };
+  }
+
+  /* ---------- modal popups ---------- */
+  const queue = []; let popped = false;
+  U.popup = html => { queue.push(html); nextPop(); };
+  function nextPop() { if (popped || !queue.length || scene) return; popped = true; $('#modal').innerHTML = `<div class="rays"></div><div class="mwin">${queue.shift()}</div>`; $('#modal').hidden = false; }
+  const closePop = () => { popped = false; $('#modal').hidden = true; $('#modal').innerHTML = ''; nextPop(); };
+  const lootHtml = l => `<div class="loot">${l.map(o => `<div>${lootImg(o)}<span>${o.name}</span></div>`).join('')}</div>`;
+  G.on('toast', U.toast);
+  G.on('levelup', e => U.popup(`<h1>LEVEL ${e.level}!</h1><p>You are getting dangerously competent.</p>${lootHtml([{ icon: 'cash', name: '$' + e.cash }, { icon: 'brain', name: e.brains + ' Brains' }])}${e.unlocks.length ? '<h4>Unlocked</h4>' + lootHtml(e.unlocks) : ''}${btn('pop', 'Mmm, brains', 'green big')}`));
+  G.on('loot', e => U.popup(`<h1>${e.title}</h1>${lootHtml(e.loot)}${btn('pop', 'Grab it', 'green big')}`));
+  G.on('achievement', e => U.toast({ msg: `<b>${e.a.name}</b> ${'I'.repeat(Math.min(3, e.tier))}${e.tier === 4 ? 'V' : ''} earned! +${e.brains} brain${e.brains > 1 ? 's' : ''}`, icon: 'trophy', kind: 'gold' }));
+  G.on('infected', z => { U.toast({ msg: `<b>${z.name}</b> joined as a ${D.classes[z.cls].name}! Tap to give them a job.`, icon: 'bite', kind: 'gold' }); emitTut('infected'); });
+  G.on('expanded', () => { R.fit(); U.toast({ msg: 'The restaurant got bigger!', icon: 'expand', kind: 'gold' }); });
+
+  /* ---------- build mode ---------- */
+  const hideSel = () => { R.sel = null; $('#ctl').hidden = true; };
+  function ctl(html) { $('#ctl').innerHTML = html; $('#ctl').hidden = false; }
+  const rb = (a, i, n, c = '') => `<button class="cbtn ${c}" data-a="${a}">${ic(i, 38)}<span>${n}</span></button>`;
+  function startGhost(type, item) {
+    let x = item ? item.x : Math.floor(G.W() / 2), y = item ? item.y : Math.floor(G.H() / 2), rot = item ? item.rot : (D.furniture[type].cat === 'stove' || D.furniture[type].cat === 'counter' || D.furniture[type].cat === 'appliance') ? 1 : 0;
+    if (!item) { // suggest a sensible free spot, chairs next to a table
+      let best = null, bs = 1e9; const cat = D.furniture[type].cat;
+      for (let r = 0; r < (cat === 'chair' ? 4 : 1); r++) for (let a = 0; a < G.W(); a++) for (let b = 0; b < G.H(); b++) { const q = cat === 'chair' ? r : rot; let s = Math.hypot(a - G.W() / 2, b - G.H() / 2); if (cat === 'chair') { const v = G.VEC[r]; if (!G.itemAt(a + v[0], b + v[1], 'table')) s += 50; s += r * .3; if ([0, 1, 2, 3].some(k => k !== r && G.S.items.some(i => G.def(i).cat === 'chair' && i.x + G.VEC[i.rot][0] === a + v[0] && i.y + G.VEC[i.rot][1] === b + v[1]))) s += 6; } if (['stove', 'counter', 'appliance'].includes(cat)) s = b * 10 + a; if (cat === 'decor') s = -s; if (cat === 'table') s += (a % 2 ? 0 : 1) + (b % 2 ? 0 : 1); if (s < bs && !G.canPlace(type, a, b, q)) { bs = s; best = [a, b, q]; } }
+      if (best) [x, y, rot] = best;
+    }
+    R.ghost = { type, x, y, rot, item, pinned: true }; R.build = true; R.sel = null; $('#panel').className = ''; $('#panel').innerHTML = ''; $('#bar').classList.add('hide');
+    const p = G.priceOf(type), own = G.S.inv[type]; ctl(`<div class="cname">${D.furniture[type].name}<small>${item ? 'Tap a tile to move it' : own ? own + ' free in storage' : cost(p.n, p.cur)}</small></div>` + rb('g-rot', 'rotate', 'Rotate') + rb('g-ok', 'check', item ? 'Done' : 'Place', 'ok') + rb('g-no', 'close', 'Cancel', 'no')); emitTut('ghost');
+  }
+  function cancelGhost() { R.ghost = null; $('#ctl').hidden = true; }
+  function placeGhost() {
+    const g = R.ghost; if (!g) return;
+    if (g.item) { if (G.move(g.item, g.x, g.y, g.rot)) { cancelGhost(); U.open('build'); } return; }
+    if (G.buy(g.type, g.x, g.y, g.rot)) { emitTut('placed:' + D.furniture[g.type].cat); const d = D.furniture[g.type], p = G.priceOf(g.type), n = G.S.items.filter(i => i.type === g.type).length, more = (G.S.inv[g.type] || G.S[p.cur] >= p.n) && !(d.max && n >= d.max) && G.S.tut >= 90; cancelGhost(); if (more && ['table', 'chair', 'decor'].includes(d.cat)) startGhost(g.type); else { tab.build = d.cat === 'table' && G.S.tut < 90 ? 'chair' : tab.build; U.open('build'); } }
+  }
+  function select(i) { R.sel = i; const d = G.def(i); ctl(`<div class="cname">${d.name}<small>${d.desc}</small></div>` + rb('s-move', 'move', 'Move') + rb('s-rot', 'rotate', 'Rotate') + rb('s-sell', 'sell', 'Sell $' + fmt(G.sellValue(i)), 'no') + rb('s-x', 'close', 'Done')); }
+  R.onGhostTap = () => { const g = R.ghost; if (g && g.lx === g.x && g.ly === g.y) placeGhost(); else if (g) { g.lx = g.x; g.ly = g.y; G.sfx('step'); } };
+
+  /* ---------- world taps ---------- */
+  R.onTap = (hit) => {
+    const { actor: a, item: i, mess: m } = hit; DH.Audio && DH.Audio.init();
+    if (R.build) { if (i) { select(i); G.sfx('click'); } else hideSel(); return; }
+    if (panel) return U.close();
+    if (a) {
+      if (a.kind === 'hunter') return G.hitHunter(a, 1.2 + G.S.level * .12);
+      if (a.kind === 'staff') { if (a.rage) return G.feed(a); R.selActor = a; return U.open('staff', a.id); }
+      if (a.state === 'dash') return G.catchDasher(a);
+      if (G.canInfect(a)) { R.selActor = a; return U.open('customer', a); }
+      return;
+    }
+    if (m) return G.tapClean(m);
+    if (!i) return;
+    const c = i.cook, cat = G.def(i).cat;
+    if (c) { if (c.phase === 'ready') G.plate(i); else if (c.phase === 'spoiled') G.toss(i); else if (c.phase === 'prep') { G.beginStove(i); emitTut('prep'); } else U.toast({ msg: `${D.recipes[c.r].name}: ${mmss(c.dur - c.t)} left. A Cook makes it faster.`, icon: 'clock' }); return; }
+    if (cat === 'stove') return U.open('recipes', i);
+    if (i.dish) { if (i.dish.bad) G.toss(i); else U.toast({ msg: `${i.dish.n} servings of ${D.recipes[i.dish.r].name}, fresh for ${mmss(i.dish.t)}`, icon: i.dish.r }); return; }
+    if (i.dirty) return G.tapClean(i);
+    if (cat === 'table') { const ch = G.VEC.map((v, r) => G.itemAt(i.x - v[0], i.y - v[1], 'chair')).find((c, r) => c && c.rot === r && c.dirty); if (ch) return G.tapClean(ch); }
+    if (cat === 'appliance' || cat === 'decor') U.toast({ msg: `${G.def(i).name}. ${G.def(i).desc}`, icon: 'plant' });
+  };
+
+  /* ---------- buttons ---------- */
+  const zById = id => G.S.staff.find(z => z.id === +id);
+  function act(s, el) {
+    const [a, b, c] = s.split(':'), S = G.S; DH.Audio && DH.Audio.init();
+    switch (a) {
+      case 'open': if (b === panel && !c && !['staff'].includes(b)) return U.close(); if (c && ['shop', 'trophy'].includes(b)) tab[b] = c; else if (b === 'trophy') tab.trophy = 'ach'; return U.open(b, b === 'staff' && c ? +c : null);
+      case 'close': G.sfx('click'); return U.close();
+      case 'tab': tab[b] = c; G.sfx('click'); render(); emitTut('tab:' + c); return;
+      case 'pause': paused = !paused; G.sfx('click'); return;
+      case 'speed': S.set.speed = S.set.speed % 3 + 1; G.sfx('click'); if (panel === 'settings') render(); return;
+      case 'goal': if (!G.claimGoal(+b)) U.toast({ msg: 'Not done yet: ' + D.goals[+b].t, icon: 'goal' }); else { const g = D.goals[+b]; U.toast({ msg: `Objective complete! ${g.cash ? '+$' + g.cash : ''} ${g.brains ? '+' + g.brains + ' brains' : ''} ${g.xp ? '+' + g.xp + ' XP' : ''}`, icon: 'gift', kind: 'gold' }); } return;
+      case 'cook': if (G.startCook(panelArg, b)) { U.close(); emitTut('cook'); } return;
+      case 'cookany': { const st = G.itemsOf('stove').find(i => !i.cook); if (!st) { G.sfx('error'); return U.toast({ msg: 'Every stove is busy. Buy another in Build!', icon: 'stove', kind: 'bad' }); } if (G.startCook(st, b)) { U.toast({ msg: D.recipes[b].name + ' is on the stove', icon: b }); render(); emitTut('cook'); } return; }
+      case 'buy': { const p = G.priceOf(b); if (!S.inv[b] && S[p.cur] < p.n) { G.sfx('error'); return U.toast({ msg: 'You need ' + (p.cur === 'cash' ? '$' + fmt(p.n - S.cash) + ' more' : (p.n - S.brains) + ' more brains'), icon: p.cur === 'cash' ? 'cash' : 'brain', kind: 'bad' }); } G.sfx('click'); return startGhost(b); }
+      case 'style': G.setStyle(b, c); return render();
+      case 'expand': G.expand(); return render();
+      case 'g-rot': { const g = R.ghost; g.rot = (g.rot + 1) % 4; const [w, h] = G.foot(g.type, g.rot); g.x = Math.min(g.x, G.W() - w); g.y = Math.min(g.y, G.H() - h); G.sfx('step'); return; }
+      case 'g-ok': return placeGhost(); case 'g-no': cancelGhost(); return U.open('build');
+      case 's-move': return startGhost(R.sel.type, R.sel);
+      case 's-rot': { const i = R.sel; for (let k = 1; k < 4; k++) if (!G.canPlace(i.type, i.x, i.y, (i.rot + k) % 4, i)) { G.move(i, i.x, i.y, (i.rot + k) % 4); return; } G.sfx('error'); return; }
+      case 's-sell': if (G.sell(R.sel)) { hideSel(); render(); } return; case 's-x': return hideSel();
+      case 'train': G.train(zById(b), c); return render(); case 'role': { const z = zById(b); if (z.away > 0) return U.toast({ msg: z.name + ' is out on a raid', icon: 'staff' }); G.setRole(z, c); emitTut('role'); return render(); }
+      case 'feed': G.feed(zById(b)); return render(); case 'nap': G.napNow(zById(b)); return render(); case 'wake': G.wake(zById(b)); return render();
+      case 'fire': if (tab.fire === b) { G.fire(zById(b)); tab.fire = null; return U.open('staff'); } tab.fire = b; el.textContent = 'Tap again to bury'; return;
+      case 'infect': if (G.infect(panelArg)) { U.close(); emitTut('infect'); } else if (!G.canInfect(panelArg)) U.close(); return;
+      case 'team': { const id = +c, t = tab.team || []; tab.team = t.includes(id) ? t.filter(x => x !== id) : t.length < 3 ? [...t, id] : t; G.sfx('click'); return render(); }
+      case 'raid': return startRaid(b);
+      case 'perk': G.buyPerk(b); return render(); case 'prem': if (G.buyPremium(b) && b === 'rush') U.close(); else render(); return;
+      case 'tog': S.set[b] = !S.set[b]; applySet(); G.save(); return render();
+      case 'save': G.save(); return U.toast({ msg: 'Game saved', icon: 'check' }); case 'reset': tab.sure = true; return render(); case 'reset!': return G.reset();
+      case 'retut': U.close(); S.tut = 0; tutShow(); return;
+      case 'pop': G.sfx('click'); return closePop(); case 'skip': return scene && scene.skip(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return;
+      case 'start': return start();
+    }
+  }
+  document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
+  document.addEventListener('keydown', e => { if (!G.S || !$('#title').hidden || e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); act('pause'); } else if ('123'.includes(k)) G.S.set.speed = +k; else if (k === 'r' && R.ghost) act('g-rot'); else if (k === 'enter' && R.ghost) placeGhost(); else if (k === 'escape') { if (popped) closePop(); else if (R.ghost) act('g-no'); else if (panel) U.close(); } else if (k === 'b') act('open:build'); else if (k === 'e') act('open:staff'); else if (k === 'm') act('open:map'); });
+  const applySet = () => { try { DH.Audio.setSfx(G.S.set.sfx); DH.Audio.setMusic(G.S.set.music); } catch (e) { /* audio optional */ } };
+
+  /* ---------- raids ---------- */
+  function startRaid(id) {
+    const r = D.rivals.find(r => r.id === id), team = (tab.team || []).map(zById).filter(z => z && z.away <= 0); if (!team.length) { G.sfx('error'); return U.toast({ msg: 'Pick at least one zombie', icon: 'staff', kind: 'bad' }); } if ((G.S.rivals[id] || {}).cd > 0) return;
+    const info = team.map(z => ({ look: z.look, cls: z.cls, name: z.name, power: G.power(z) })), res = G.raid(r, team); tab.team = []; U.close(); $('#raid').hidden = false; G.sfx('raid');
+    const end = () => { $('#raid').hidden = true; scene = null; if (res.win) { if (G.pendingXP) { G.addXP(G.pendingXP); G.pendingXP = 0; } U.popup(`<h1>RAID WON!</h1><p>${r.name} will be finding bite marks for weeks.</p>${lootHtml([...res.loot, { icon: 'xp', name: '+' + res.xp + ' XP' }])}${btn('pop', 'Feast!', 'green big')}`); } else U.popup(`<h1 class="lose">DRIVEN OFF</h1><p>${r.name} fought back with cutlery. Your raiders need time to recover.</p><p>Train strength, rest up, or bring more zombies.</p>${btn('pop', 'Regroup', 'purple big')}`); nextPop(); };
+    scene = { skip() {} }; try { scene = DH.RaidScene.start($('#raidc'), { team: info, rival: r.style ? r : Object.assign({ style: r.id }, r), win: res.win, speed: 1 }, end) || scene; } catch (e) { console.warn(e); end(); }
+  }
+
+  /* ---------- tutorial ---------- */
+  const tapTarget = (f, z = 60) => () => { const o = f(); if (!o) return null; const c = o.type && o.rot !== undefined ? G.center(o) : [o.x, o.y]; return R.toScreen(c[0], c[1], z); };
+  const elT = s => () => { const e = $(s); if (!e) return null; const r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4]; };
+  const stove = () => G.itemsOf('stove')[0];
+  const steps = [
+    { t: 'Welcome to <b>Dead Hungry</b>! I am Mortimer. I used to be the health inspector here. Then I ate the chicken.', b: 'Hello, Mortimer' },
+    { t: 'People pay good money for bad food. <b>Tap the stove</b> to start cooking.', p: tapTarget(stove, 95), on: 'open:recipes' },
+    { t: 'Brain Burgers are quick and cheap. <b>Cook some!</b>', p: elT('#panel .btn.green'), on: 'cook' },
+    { t: 'I shuffle over, prep it, and it sizzles. When the bubble bounces, <b>tap the stove to plate it</b>, or let me do it.', p: () => { const s = stove(); return s.cook && s.cook.phase === 'ready' ? tapTarget(stove, 110)() : null; }, on: 'plated' },
+    { t: 'Food waits on the <b>counter</b>. Customers wander in, sit down, and I serve them before their patience runs out.', on: 'served', p: () => null },
+    { t: 'Cha-ching! Hearts show a <b>craving</b>: match it for 50% more pay. You can tap dirty plates to clean them yourself.', b: 'Got it' },
+    { t: 'I cannot do this alone. <b>Tap a customer</b> and give them a career-ending bite.', p: tapTarget(() => G.customers.find(c => G.canInfect(c) && c.seat && c.state !== 'enter'), 95), on: 'infect' },
+    { t: 'Welcome to the family! Now <b>more seats</b>. Open Build.', p: elT('#t-build'), on: 'open:build' },
+    { t: 'Buy a <b>table</b> and place it on the green tile.', p: () => R.ghost ? elT('#ctl .ok')() : elT('#panel .card .btn.green')(), on: 'placed:table' },
+    { t: 'And a <b>chair</b>. The arrow must point at a table, use Rotate if it does not.', p: () => R.ghost ? elT('#ctl .ok')() : elT('#panel .card .btn.green')(), on: 'placed:chair' },
+    { t: 'You are a natural. Claim <b>objectives</b> on the left, keep us fed (hungry zombies go berserk!) and raid rivals from the <b>Map</b>.', b: 'Let\'s eat!' }
+  ];
+  function tutShow() {
+    const S = G.S, e = $('#tut'); if (S.tut >= steps.length) { S.tut = 99; e.hidden = true; $('#hand').hidden = true; return; } const s = steps[S.tut]; e.hidden = false;
+    e.innerHTML = `<img alt="" src="${face(G.S.staff[0])}"><div><p>${s.t}</p>${s.b ? btn('tut', s.b, 'green sm') : ''}<button class="skip" data-a="tutskip">Skip tutorial</button></div>`;
+    if (s.on === 'open:build' && panel) U.close(); if (S.tut === 1 && stove().cook) { S.tut = 3; tutShow(); }
+  }
+  const tutNext = () => { G.S.tut++; tutShow(); };
+  function emitTut(ev) {
+    const S = G.S; if (!S || S.tut >= 90) return; const s = steps[S.tut]; if (!s) return;
+    if (s.on === ev) return tutNext();
+    if (S.tut === 2 && ev === 'close' && !stove().cook) { S.tut = 1; tutShow(); }
+    if ((S.tut === 8 || S.tut === 9) && ev === 'close') U._re = setTimeout(() => { if (!panel && !R.ghost && [8, 9].includes(G.S.tut)) { tab.build = G.S.tut === 8 ? 'table' : 'chair'; U.open('build'); } }, 900);
+  }
+  G.on('plated', () => emitTut('plated')); G.on('served', () => emitTut('served'));
+  function tickTut() {
+    const S = G.S, h = $('#hand'); if (S.tut >= 90 || popped) { h.hidden = true; $('#tut').hidden = true; return; } if ($('#tut').hidden) tutShow(); const s = steps[S.tut]; const p = s && s.p && s.p(); h.hidden = !p; if (p) { h.style.transform = `translate(${p[0] - 28}px,${Math.max(0, p[1] - 62) + Math.sin(R.t * 6) * 7}px)`; }
+    $('#tut').classList.toggle('top', !!panel || !!R.ghost); if (S.tut === 6 && (S.staff.length > 1 || S.cash < 50)) { S.tut = 7; tutShow(); }
+    if (S.tut === 3 && !stove().cook && (S.stats.cooked || 0) > 0) { S.tut = 4; tutShow(); } if (S.tut === 4 && !G.customers.some(c => c.state === 'wait' || c.state === 'enter' || c.state === 'eat')) G.spawnT = Math.min(G.spawnT, .5);
+  }
+
+  /* ---------- boot + loop ---------- */
+  let last = 0, hudT = 0, running = false, liveT = 0;
+  function loop(now) {
+    requestAnimationFrame(loop); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!running) return title(now / 1000);
+    const hold = paused || popped || scene || panel === 'map' || panel === 'raid' || panel === 'customer' && G.S.tut < 90;
+    if (!hold) { let left = dt * G.S.set.speed; while (left > 0) { const s = Math.min(.05, left); G.update(s); left -= s; } }
+    R.offT = panel === 'build' && !R.ghost ? -Math.min(innerHeight * .24, 200) : 0; G.tickFx(dt); if (!scene) R.draw(dt); if (map && panel === 'map') map.draw();
+    if ((hudT -= dt) <= 0) { hudT = .1; tickHud(); } tickTut();
+    if ((liveT -= dt) <= 0) { liveT = .4; document.querySelectorAll('[data-live]').forEach(e => { const [k, id] = e.dataset.live.split(':'), z = zById(id); if (z) e.style.width = z[k] + '%'; }); if (panel === 'raid' && (G.S.rivals[panelArg] || {}).cd > 0) render(); if (panel === 'customer' && !G.canInfect(panelArg)) U.close(); if (panel === 'recipes' && panelArg && panelArg.cook) U.close(); }
+    if (panel === 'map' || panel === 'raid') for (const k in G.S.rivals) if (G.S.rivals[k].cd > 0) G.S.rivals[k].cd -= dt;
+  }
+  function title(t) { const c = $('#titlec'); if (!c || $('#title').hidden) return; const w = innerWidth, h = innerHeight, d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * d) || c.height !== Math.round(h * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); } const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); DH.MapArt.drawTown(g, w, h, t); g.fillStyle = 'rgba(30,12,48,.62)'; g.fillRect(0, 0, w, h); const lw = Math.min(w * .92, 760), lh = Math.min(h * .46, 340); g.save(); g.translate(w / 2, h * .31); DH.Logo.draw(g, lw, lh, t); g.restore(); title.cast = title.cast || ['builder', 'granny', 'hipster', 'nurse', 'jogger', 'goth'].map((k, i) => ({ look: C.randomLook(k, Math.random), skinTone: ['bruiser', 'shambler', 'gutbuster', 'embalmer', 'runner', 'star'][i], role: ['guard', 'serve', 'cook', 'clean', null, 'serve'][i], anim: ['guard', 'carry', 'cook', 'idle', 'cheer', 'idle'][i], carry: 'brainburger' })); const n = w < 620 ? 4 : 6, s = Math.min(1.9, h / 420, w / n / 95); title.cast.slice(0, n).forEach((q, i) => { g.save(); g.translate(w / 2 + (i - (n - 1) / 2) * Math.min(150, w / (n + .3)), h * .93); g.scale(s, s); C.draw(g, Object.assign({ zombie: true, dir: i < n / 2 ? 0 : 1, phase: t % 100, mood: 'happy' }, q), t + i); g.restore(); }); }
+  function start() { DH.Audio && DH.Audio.init(); applySet(); $('#title').hidden = true; running = true; document.body.classList.add('play'); G.sfx('zombie'); R.fit(); tutShow(); if (G.offline) { const o = G.offline; U.popup(`<h1>Welcome back!</h1><p>You were gone ${o.mins} minutes. Your zombies kept nibbling, and working.</p>${lootHtml([{ icon: 'cash', name: '$' + fmt(o.cash) }])}${btn('pop', 'Good zombies', 'green big')}`); G.offline = null; } }
+  U.boot = () => {
+    const had = G.load(); R.init($('#game')); hud(); $('#startb').innerHTML = `<button class="btn green big huge" data-a="start">${had ? 'Continue' : 'Open for business'}</button>`; $('#hand').innerHTML = ic('hand', 60); $('#skipb').innerHTML = btn('skip', 'Skip', 'purple');
+    window.addEventListener('beforeunload', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden && running) G.save(); }); requestAnimationFrame(loop);
+  };
+  U._ = { act, state: () => ({ panel, paused, popped, scene: !!scene }) };
+  return U;
+})();
+DH.UI.boot();
