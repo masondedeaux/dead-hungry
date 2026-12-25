@@ -5,19 +5,19 @@ DH.Data = (() => {
   const recipes = {
     brainburger:     { name: 'Brain Burger',        lvl: 1,  cost: 20,   time: 10,  serv: 8,  price: 8,  xp: 5,   spoil: 90,  desc: 'Medium rare. Extremely thoughtful.' },
     eyeball_soup:    { name: 'Eyeball Soup',        lvl: 1,  cost: 35,   time: 24,  serv: 15, price: 8,  xp: 10,  spoil: 100, desc: 'It watches you while you eat.' },
-    finger_fries:    { name: 'Finger Fries',        lvl: 2,  cost: 45,   time: 16,  serv: 12, price: 12, xp: 10,  spoil: 90,  desc: 'Finger food, technically.' },
-    toe_jam:         { name: 'Toe Jam Toast',       lvl: 3,  cost: 70,   time: 35,  serv: 20, price: 13, xp: 16,  spoil: 110, desc: 'Spread thick. Do not ask.' },
-    maggot_mac:      { name: 'Maggot Mac & Cheese', lvl: 4,  cost: 110,  time: 50,  serv: 26, price: 16, xp: 24,  spoil: 120, desc: 'The noodles are the still ones.' },
-    spleen_pizza:    { name: 'Spleen Pizza',        lvl: 5,  cost: 170,  time: 40,  serv: 22, price: 24, xp: 30,  spoil: 110, desc: 'Thin crust, thick spleen.' },
-    gut_spaghetti:   { name: 'Gut Spaghetti',       lvl: 6,  cost: 260,  time: 75,  serv: 34, price: 27, xp: 44,  spoil: 140, desc: 'Nonna had a lot of guts.' },
-    slime_sushi:     { name: 'Slime Sushi',         lvl: 8,  cost: 380,  time: 60,  serv: 28, price: 40, xp: 60,  spoil: 90,  desc: 'Fresh from the storm drain.' },
-    bone_ribs:       { name: 'Boneyard Ribs',       lvl: 10, cost: 600,  time: 110, serv: 45, price: 45, xp: 95,  spoil: 180, desc: 'Slow smoked in a crematorium.' },
-    tombstone_steak: { name: 'Tombstone Steak',     lvl: 12, cost: 900,  time: 140, serv: 45, price: 66, xp: 140, spoil: 180, desc: 'Here lies dinner.' },
-    rot_roast:       { name: 'Sunday Rot Roast',    lvl: 14, cost: 1300, time: 220, serv: 70, price: 68, xp: 210, spoil: 260, desc: 'Aged. And aged. And aged.' },
-    embalmed_cake:   { name: 'Embalmed Layer Cake', lvl: 16, cost: 2000, time: 280, serv: 75, price: 95, xp: 310, spoil: 400, desc: 'Will outlive the restaurant.' },
-    ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 30, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
-    truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 150,  time: 45,  serv: 24, price: 55, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
-    midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 400,  time: 90,  serv: 40, price: 90, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
+    finger_fries:    { name: 'Finger Fries',        lvl: 2,  cost: 45,   time: 16,  serv: 12, price: 10, xp: 10,  spoil: 90,  desc: 'Finger food, technically.' },
+    toe_jam:         { name: 'Toe Jam Toast',       lvl: 3,  cost: 70,   time: 35,  serv: 20, price: 11, xp: 16,  spoil: 110, desc: 'Spread thick. Do not ask.' },
+    maggot_mac:      { name: 'Maggot Mac & Cheese', lvl: 4,  cost: 105,  time: 50,  serv: 26, price: 12, xp: 24,  spoil: 120, desc: 'The noodles are the still ones.' },
+    spleen_pizza:    { name: 'Spleen Pizza',        lvl: 5,  cost: 125,  time: 40,  serv: 22, price: 15, xp: 30,  spoil: 110, desc: 'Thin crust, thick spleen.' },
+    gut_spaghetti:   { name: 'Gut Spaghetti',       lvl: 6,  cost: 210,  time: 75,  serv: 34, price: 17, xp: 44,  spoil: 140, desc: 'Nonna had a lot of guts.' },
+    slime_sushi:     { name: 'Slime Sushi',         lvl: 8,  cost: 250,  time: 60,  serv: 28, price: 22, xp: 60,  spoil: 90,  desc: 'Fresh from the storm drain.' },
+    bone_ribs:       { name: 'Boneyard Ribs',       lvl: 10, cost: 420,  time: 110, serv: 45, price: 24, xp: 95,  spoil: 180, desc: 'Slow smoked in a crematorium.' },
+    tombstone_steak: { name: 'Tombstone Steak',     lvl: 12, cost: 540,  time: 140, serv: 45, price: 30, xp: 140, spoil: 180, desc: 'Here lies dinner.' },
+    rot_roast:       { name: 'Sunday Rot Roast',    lvl: 14, cost: 900, time: 220, serv: 70, price: 32, xp: 210, spoil: 260, desc: 'Aged. And aged. And aged.' },
+    embalmed_cake:   { name: 'Embalmed Layer Cake', lvl: 16, cost: 1150, time: 280, serv: 75, price: 38, xp: 310, spoil: 400, desc: 'Will outlive the restaurant.' },
+    ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 18, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
+    truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 130,  time: 45,  serv: 24, price: 28, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
+    midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
   };
   const ingredients = {
     ghost_pepper: { name: 'Ghost Pepper' }, grave_truffle: { name: 'Grave Truffle' }, moon_salt: { name: 'Moon Salt' }
@@ -42,9 +42,9 @@ DH.Data = (() => {
     sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, desc: 'All cleaning 25% faster.' },
     coffin:        { name: 'Nap Coffin',       cat: 'appliance', cost: 260, lvl: 2, charm: 2, w: 2, h: 1, desc: 'Zombies rest 3x faster here.' },
     fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, desc: 'All food spoils 35% slower.' },
-    vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 12, desc: 'Earns $12 every 20 seconds.' },
+    vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 3, desc: 'Earns $3 every 20 seconds.' },
     jukebox:       { name: 'Boo-kbox',         cat: 'appliance', cost: 750, lvl: 5, charm: 6, max: 2, desc: 'All customers wait 20% longer.' },
-    arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 30, desc: 'Earns $30 every 20 seconds.' },
+    arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 7, desc: 'Earns $7 every 20 seconds.' },
     plant_dead:    { name: 'Dead Plant',       cat: 'decor',  cost: 35,   lvl: 1, charm: 2, desc: 'Low maintenance.' },
     rug_blood:     { name: 'Mystery Stain',    cat: 'decor',  cost: 45,   lvl: 1, charm: 2, flat: true, desc: 'Ketchup. Let us say ketchup.' },
     barrel_toxic:  { name: 'Toxic Barrel',     cat: 'decor',  cost: 80,   lvl: 2, charm: 3, desc: 'Ambient lighting.' },
@@ -75,8 +75,8 @@ DH.Data = (() => {
     stained: { name: 'Stained Skull', cost: 1100, charm: 16 }, gothic: { name: 'Gothic Arch', cost: 2200, charm: 25 }, golden: { name: 'Gilded Glass', cost: 4500, charm: 40 }
   };
   const expansions = [
-    { w: 7, h: 7, cost: 0, lvl: 1 }, { w: 8, h: 8, cost: 400, lvl: 2 }, { w: 9, h: 9, cost: 1200, lvl: 4 }, { w: 10, h: 10, cost: 3000, lvl: 6 },
-    { w: 12, h: 11, cost: 7500, lvl: 9 }, { w: 13, h: 13, cost: 18000, lvl: 12 }, { w: 15, h: 15, cost: 45000, lvl: 16 }
+    { w: 7, h: 7, cost: 0, lvl: 1 }, { w: 8, h: 8, cost: 400, lvl: 2 }, { w: 9, h: 9, cost: 1500, lvl: 4 }, { w: 10, h: 10, cost: 4500, lvl: 6 },
+    { w: 12, h: 11, cost: 14000, lvl: 9 }, { w: 13, h: 13, cost: 40000, lvl: 12 }, { w: 15, h: 15, cost: 110000, lvl: 16 }
   ];
   // spd str en = base stats
   const classes = {
@@ -109,12 +109,12 @@ DH.Data = (() => {
     rest:  { name: 'Resting',     icon: 'role_rest',  desc: 'Off the clock, recovering energy.' }
   };
   const rivals = [
-    { id: 'sunny',  name: "Sunny's Pancake House", lvl: 2,  def: 16,  cash: [120, 220],   xp: 25,  cd: 120, rec: 25, ingr: ['ghost_pepper'], rare: 'gargoyle', rareP: .06, desc: 'Cheerful. Defenceless. Delicious.' },
-    { id: 'bbq',    name: "Big Bubba's BBQ",       lvl: 4,  def: 34,  cash: [300, 520],   xp: 60,  cd: 180, rec: 35, ingr: ['ghost_pepper', 'grave_truffle'], rare: 'gargoyle', rareP: .1, desc: 'They have tongs and are not afraid to use them.' },
-    { id: 'sushi',  name: 'Sushi Samurai',         lvl: 6,  def: 58,  cash: [700, 1100],  xp: 120, cd: 240, rec: 45, ingr: ['grave_truffle', 'moon_salt'], rare: 'disco', rareP: .1, desc: 'Very sharp knives. Very sharp staff.' },
-    { id: 'french', name: 'Chez Snoot',            lvl: 8,  def: 88,  cash: [1300, 2100], xp: 200, cd: 300, rec: 55, ingr: ['grave_truffle', 'grave_truffle'], rare: 'disco', rareP: .14, desc: 'The waiters wound with words.' },
-    { id: 'crab',   name: "Cap'n Crabby's",        lvl: 11, def: 130, cash: [2600, 4200], xp: 340, cd: 360, rec: 65, ingr: ['moon_salt', 'ghost_pepper'], rare: 'golden_brain', rareP: .08, desc: 'Guarded by one enormous crab.' },
-    { id: 'gold',   name: 'The Golden Fork',       lvl: 14, def: 190, cash: [6000, 9500], xp: 700, cd: 480, rec: 80, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .2, desc: 'Three stars. Zero survivors, ideally.' }
+    { id: 'sunny',  name: "Sunny's Pancake House", lvl: 2,  def: 16,  cash: [90, 160],   xp: 25,  cd: 120, rec: 25, ingr: ['ghost_pepper'], rare: 'gargoyle', rareP: .06, desc: 'Cheerful. Defenceless. Delicious.' },
+    { id: 'bbq',    name: "Big Bubba's BBQ",       lvl: 4,  def: 34,  cash: [180, 300],   xp: 60,  cd: 180, rec: 35, ingr: ['ghost_pepper', 'grave_truffle'], rare: 'gargoyle', rareP: .1, desc: 'They have tongs and are not afraid to use them.' },
+    { id: 'sushi',  name: 'Sushi Samurai',         lvl: 6,  def: 58,  cash: [340, 540],  xp: 120, cd: 240, rec: 45, ingr: ['grave_truffle', 'moon_salt'], rare: 'disco', rareP: .1, desc: 'Very sharp knives. Very sharp staff.' },
+    { id: 'french', name: 'Chez Snoot',            lvl: 8,  def: 88,  cash: [560, 880], xp: 200, cd: 300, rec: 55, ingr: ['grave_truffle', 'grave_truffle'], rare: 'disco', rareP: .14, desc: 'The waiters wound with words.' },
+    { id: 'crab',   name: "Cap'n Crabby's",        lvl: 11, def: 130, cash: [950, 1500], xp: 340, cd: 360, rec: 65, ingr: ['moon_salt', 'ghost_pepper'], rare: 'golden_brain', rareP: .08, desc: 'Guarded by one enormous crab.' },
+    { id: 'gold',   name: 'The Golden Fork',       lvl: 14, def: 190, cash: [1900, 3000], xp: 700, cd: 480, rec: 80, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .2, desc: 'Three stars. Zero survivors, ideally.' }
   ];
   const perks = {
     flyers:  { name: 'Creepy Flyers',   icon: 'chart',     max: 6, cost: 150, mult: 2.1, desc: 'Customers arrive 12% faster per level.' },
@@ -170,6 +170,7 @@ DH.Data = (() => {
     { id: 'trained',  name: 'Dead Lifts',        icon: 'muscle',     d: 'Train zombies',          tiers: [1, 10, 40, 120],     v: s('trained') },
     { id: 'caught',   name: 'Dine and Die',      icon: 'warning',    d: 'Catch runaway diners',   tiers: [1, 8, 30, 100],      v: s('caught') }
   ];
-  const xpNeed = (l) => Math.round(28 + 34 * Math.pow(l - 1, 1.55) + 18 * (l - 1));
+  // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
+  const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
   return { recipes, ingredients, furniture, floors, walls, windows, expansions, classes, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
 })();

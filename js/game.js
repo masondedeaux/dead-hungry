@@ -23,7 +23,7 @@ DH.Game = (() => {
     const S = {
       v: 1, cash: 500, brains: 5, xp: 0, level: 1, rep: 22, exp: 0, floor: 'cracked', wall: 'rundown', owned: { cracked: 1, rundown: 1 },
       items: [it('stove_rusty', 1, 0, 1), it('counter_wood', 3, 0, 1), it('table_crate', 2, 3, 0), it('chair_crate', 1, 3, 0), it('table_crate', 3, 5, 0), it('chair_crate', 2, 5, 0), it('plant_dead', 0, 6, 0)],
-      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1,
+      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2,
       set: { sfx: true, music: true, speed: 1 }, time: 0, last: Date.now(), seen: {}
     };
     const look = DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook('local', Math.random) : { type: 'local' };
@@ -40,6 +40,9 @@ DH.Game = (() => {
      Changed or renamed fields: add MIGRATE[n] turning version n into n + 1 and raise VERSION. */
   const VERSION = 1, MIGRATE = {};
   const parse = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && o.v >= 1 && Array.isArray(o.items) && Array.isArray(o.staff) ? o : null; } catch (e) { return null; } };
+  // level curve before saves had `pace`: keeps the level and how full its bar was
+  const oldNeed = l => Math.round(28 + 34 * Math.pow(l - 1, 1.55) + 18 * (l - 1));
+  const repace = o => { if (o.pace === undefined) { const l = Math.max(1, Number(o.level) || 1); o.xp = Math.floor(clamp((Number(o.xp) || 0) / oldNeed(l), 0, 1) * D.xpNeed(l)); } };
   const readSlot = n => parse(slotKey(n)) || parse(slotKey(n) + '.bak');
   function upgrade(o) {
     while (o.v < VERSION && MIGRATE[o.v]) { MIGRATE[o.v](o); o.v++; }
@@ -70,10 +73,11 @@ DH.Game = (() => {
       G.saveFailed = true; return false;
     }
   };
-  // money made while the game was closed: an open restaurant sells what was left on its counters.
-  // Saves from before this rule (no awayRule yet) are paid the old way one last time.
+  // money made while the game was closed: an open restaurant slowly sells what was left on its counters.
+  // Zombies work far slower unsupervised: 4 hours away, the most that counts, pays about as much as 3 to 5 minutes of play.
+  // Saves from before this rule (no awayRule yet) get paid once even if no food was left out.
   function sellAway(o, el, old) {
-    const most = Math.round(Math.min(el / 60, 240) * (2 + o.level * 1.5) * Math.max(1, o.staff.length) * .5), r = { mins: Math.round(el / 60), cash: old ? most : 0, sold: 0, left: 0, open: o.open };
+    const most = Math.round(Math.min(el / 60, 240) * (2 + o.level * 1.5) * Math.max(1, o.staff.length) * .15), r = { mins: Math.round(el / 60), cash: old ? most : 0, sold: 0, left: 0, open: o.open };
     if (!old) items('counter').forEach(i => {
       const d = i.dish; if (!d) return; if (d.bad) { r.bad = true; return; } const p = G.price(d.r), n = o.open ? Math.min(d.n, Math.floor((most - r.cash) / p)) : 0;
       r.cash += n * p; r.sold += n; d.n -= n; r.left += d.n; if (d.n <= 0) i.dish = null;
@@ -84,7 +88,7 @@ DH.Game = (() => {
     G.slot = slot; const o = readSlot(slot);
     if (o) {
       try { localStorage.setItem(slotKey(slot) + '.bak', JSON.stringify(o)); } catch (e) { /* no room for a backup */ }
-      const old = o.awayRule === undefined; upgrade(o); uid = o.uid || 10000; G.S = o;
+      const old = o.awayRule === undefined; repace(o); upgrade(o); uid = o.uid || 10000; G.S = o;
       o.staff.forEach(z => { z.anim = 'idle'; z.at = 0; z.x = clamp(z.x, .5, W() - .5); z.y = clamp(z.y, .5, H() - .5); });
       const el = Math.max(0, (Date.now() - o.last) / 1000);
       o.items.forEach(i => { const c = i.cook; if (c && c.phase === 'cook') { c.t = Math.min(c.dur, c.t + el); } if (c && c.phase === 'ready') { c.t = 0; c.warn = 0; } });
@@ -458,7 +462,7 @@ DH.Game = (() => {
   G.spawnHunter = () => { const a = outsideActor('hunter'); a.kind = 'hunter'; a.maxhp = a.hp = 6 + G.S.level * 1.1; a.state = 'in'; a.path = path(a.x, a.y, at(W() - 2, DOOR)); a.sp = 2; a.life = 40; if (!a.path) return; G.hunters.push(a); toast('A zombie hunter is coming! Tap to fight!', 'warning', 'bad'); sfx('angry'); emit('hunter'); };
   const hitHunter = G.hitHunter = (h, n) => {
     if (h.state === 'out') return; h.hp -= n; h.hurt = .2; sfx('whoosh'); fxText(h.x + rnd(-.3, .3), h.y, 90, pick(['BONK!', 'CHOMP!', 'POW!', 'SPLAT!']), '#ffb14a'); G.shake = .15;
-    if (h.hp <= 0) { h.state = 'out'; bump('hunters'); const c = 40 + G.S.level * 22; G.addCash(c, h.x, h.y); G.addXP(15 + G.S.level * 2, h.x, h.y); if (Math.random() < .3) { G.S.brains++; fxText(h.x, h.y, 120, '+1', '#ff9ad0', 'brain'); } h.top = Math.random() < .5; goHome(h, 'out', 4); sfx('win'); }
+    if (h.hp <= 0) { h.state = 'out'; bump('hunters'); const c = 25 + G.S.level * 8; G.addCash(c, h.x, h.y); G.addXP(15 + G.S.level * 2, h.x, h.y); if (Math.random() < .3) { G.S.brains++; fxText(h.x, h.y, 120, '+1', '#ff9ad0', 'brain'); } h.top = Math.random() < .5; goHome(h, 'out', 4); sfx('win'); }
   };
   function updHunter(h, dt) {
     h.at += dt; h.hurt = Math.max(0, (h.hurt || 0) - dt);
