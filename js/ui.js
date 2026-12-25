@@ -75,7 +75,7 @@ DH.UI = (() => {
     },
     customer(a) {
       const c = D.customers[a.type], cl = D.classes[c.cls], b = (n, i, v) => `<div class="st">${ic(i, 26)}<span>${n}</span><div class="mb"><i style="width:${v * 10}%"></i></div><b>${v}</b></div>`;
-      return { title: a.name, icon: 'bite', small: true, body: `<div class="char"><div class="portrait" style="--c:${a.prime ? '#ffd84a' : '#f3c89a'}"><img alt="" src="${face(a)}"><b>${a.prime ? 'Prime ' : ''}${c.name}</b><small>Becomes a ${cl.name}</small></div><div class="cs">${b('Speed', 'shoe', a.st[0])}${b('Strength', 'muscle', a.st[1])}${b('Stamina', 'heart', a.st[2])}<p class="tc">${cl.perk}</p></div></div><div class="acts">${btn('infect', ic('bite', 26) + ' Infect ' + cost(a.cost), 'green big', G.S.cash < a.cost)}${btn('close', 'Let them eat', 'purple')}</div><p class="rd">${G.S.staff.length} / ${G.staffCap()} zombie slots used. Biting people upsets the neighbours.</p>` };
+      return { title: a.name, icon: 'bite', small: true, body: `<div class="char"><div class="portrait" style="--c:${a.prime ? '#ffd84a' : '#f3c89a'}"><img alt="" src="${face(a)}"><b>${a.prime ? 'Prime ' : ''}${c.name}</b><small>Becomes a ${cl.name}</small></div><div class="cs">${b('Speed', 'shoe', a.st[0])}${b('Strength', 'muscle', a.st[1])}${b('Stamina', 'heart', a.st[2])}<p class="tc">${cl.perk}</p></div></div><div class="acts">${btn('infect', ic('bite', 26) + ' Infect ' + cost(a.cost), 'green big', G.S.cash < a.cost)}${btn('close', 'Let them eat', 'purple')}</div><p class="rd">${G.staffCount()} / ${G.staffCap()} zombie slots used. Biting people upsets the neighbours.</p>` };
     },
     map() { return { title: 'Rotwood', icon: 'map', full: true, body: '<canvas id="mapc"></canvas><div class="mtip">Tap a rival restaurant to plan a raid</div>' }; },
     raid(id) {
@@ -206,13 +206,13 @@ DH.UI = (() => {
       case 'raid': return startRaid(b);
       case 'perk': G.buyPerk(b); return render(); case 'prem': if (G.buyPremium(b) && b === 'rush') U.close(); else render(); return;
       case 'tog': S.set[b] = !S.set[b]; applySet(); G.save(); return render();
-      case 'save': G.save(); return U.toast({ msg: 'Game saved', icon: 'check' }); case 'reset': tab.sure = true; return render(); case 'reset!': return G.reset();
+      case 'save': if (G.save(true)) U.toast({ msg: 'Game saved', icon: 'check' }); return; case 'reset': tab.sure = true; return render(); case 'reset!': return G.reset();
       case 'retut': U.close(); S.tut = 0; S.open = true; tutShow(); return;
       case 'pop': G.sfx('click'); return closePop(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return;
       case 'start': return start(+b);
       case 'del': if (delArm === +b) { G.deleteSlot(+b); delArm = 0; } else delArm = +b; return slotPicker();
       case 'door': G.toggleOpen(); return;
-      case 'menu': G.save(); return location.reload();
+      case 'menu': if (G.save(true)) location.reload(); return; // stay in the game when it could not be saved
     }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
@@ -285,7 +285,7 @@ DH.UI = (() => {
   function slotPicker() {
     $('#startb').innerHTML = '<div class="slots">' + G.slots().map(s => `<div class="slot ${s.used ? '' : 'empty'}"><button class="slotgo" data-a="start:${s.n}"><small>Save ${s.n}</small>${s.used ? `<b>Level ${s.level}</b><span>${ic('cash', 20)}$${fmt(s.cash)}</span><span>${ic('staff', 20)}${s.staff}</span><small>${ago(s.last)}</small><em>Continue</em>` : `<b>Empty</b>${ic('plus', 40)}<em>New game</em>`}</button>${s.used ? `<button class="slotdel" data-a="del:${s.n}">${delArm === s.n ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>`).join('') + '</div>';
   }
-  function start(slot) { if (running) return; G.load(slot); G.save(); DH.Audio && DH.Audio.init(); applySet(); $('#title').hidden = true; running = true; document.body.classList.add('play'); G.sfx('zombie'); R.fit(); tutShow(); if (G.offline) { const o = G.offline; U.popup(`<h1>Welcome back!</h1><p>You were gone ${o.mins} minutes. Your zombies kept nibbling, and working.</p>${lootHtml([{ icon: 'cash', name: '$' + fmt(o.cash) }])}${btn('pop', 'Good zombies', 'green big')}`); G.offline = null; } }
+  function start(slot) { if (running) return; G.load(slot); G.save(); DH.Audio && DH.Audio.init(); applySet(); $('#title').hidden = true; running = true; document.body.classList.add('play'); G.sfx('zombie'); R.fit(); tutShow(); if (G.offline) { const o = G.offline; const why = o.sold ? `Your zombies sold ${fmt(o.sold)} dishes${o.left ? '.' : ' and ran out of food. Fill the counters before you go to earn more.'}` : o.cash ? 'Your zombies kept nibbling, and working.' : !o.open ? 'The restaurant was closed, so nothing was sold.' : o.bad ? 'The food on the counters had gone bad, so nothing was sold.' : 'The counters were empty, so nothing was sold. Leave food out next time.'; U.popup(`<h1>Welcome back!</h1><p>You were gone ${o.mins} minutes. ${why}</p>${o.cash ? lootHtml([{ icon: 'cash', name: '$' + fmt(o.cash) }]) : ''}${btn('pop', 'Good zombies', 'green big')}`); G.offline = null; } }
   U.boot = () => {
     R.init($('#game')); hud(); slotPicker(); $('#hand').innerHTML = ic('hand', 60); 
     window.addEventListener('beforeunload', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden && running) G.save(); }); requestAnimationFrame(loop);

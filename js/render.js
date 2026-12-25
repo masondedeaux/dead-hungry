@@ -90,7 +90,7 @@ DH.Render = (() => {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), c = i.cook;
     if (c) {
       if (c.phase === 'cook') { bar(x, y - 96, 52, 9, c.t / c.dur, '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); const s = Math.ceil(c.dur - c.t); text(s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
-      else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon('check', x + 15, by - 13, 18); }
+      else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon(G.findCounter(c.r) ? 'check' : 'warning', x + 15, by - 13, 18); }
     } else if (G.def(i).cat === 'stove' && !R.build) { const by = y - 92 + Math.sin(R.t * 2.5 + i.id) * 3; bubble(x, by, 15); icon('plus', x, by, 20); }
     if (i.dish) { const low = i.dish.t / i.dish.max; if (i.dish.bad) { bubble(x, y - 98, 16, '#c9e79a'); icon('trash', x, y - 98, 22); } else { text('' + i.dish.n, x + 15, y - 38, 14, '#fff'); if (low < .4) bar(x, y - 80, 34, 5, low / .4, '#9bd14a'); } }
   }

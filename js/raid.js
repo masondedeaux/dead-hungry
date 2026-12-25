@@ -91,7 +91,8 @@ DH.Raid = (() => {
       if (t.k === 'cust') { t.hp -= 1; S.ev('bite', t); } else { t.hp -= d; t.awake = true; S.ev('hit', t, Math.max(1, Math.round(d))); }
       if (t.hp > 0) return; t.hp = 0;
       if (t.k === 'z') { t.ko = true; t.order = null; t.anim = 'sleep'; S.ev('ko', t); return; }
-      t.dead = true; t.fade = 0; if (t.seat) t.seat.user = null; a.munch = t.k === 'cust' ? .8 : 1.15; a.food = t; S.ev('down', t);
+      t.dead = true; t.fade = 0; if (t.boss) { S.won = true; S.wonT = 1.3; } // nothing can take the win away now
+      if (t.seat) t.seat.user = null; a.munch = t.k === 'cust' ? .8 : 1.15; a.food = t; S.ev('down', t);
     }
     // walk up to someone and swing at them
     function fight(a, t, dt, sp) {
@@ -118,7 +119,8 @@ DH.Raid = (() => {
       if (z.auto) fight(z, z.auto, dt, z.spd); else z.anim = 'cheer';
     }
     function foe(f, i, dt) {
-      if (f.dead) return; const ins = S.zs.filter(inside), down = cooks.filter(c => c.dead).length;
+      if (f.dead) return; if (S.won) { go(f, W + 3.6, DY + .5, dt, 2); f.anim = 'flee'; return; } // no boss, no fight
+      const ins = S.zs.filter(inside), down = cooks.filter(c => c.dead).length;
       if (!f.awake) { f.anim = f.boss ? 'guard' : 'cook'; if (f.boss ? S.inT > 20 || down * 2 >= cooks.length || ins.some(z => dist(z, f) < 2.3) : S.inT > .8 + i * .7 || ins.some(z => dist(z, f) < 2)) { f.awake = true; S.ev('wake', f); } return; }
       if ((f.think = (f.think || 0) - dt) <= 0 || !f.tgt || !inside(f.tgt)) { f.think = 1; f.tgt = f.chef ? ins.reduce((a, b) => !a || b.hp < a.hp ? b : a, null) : near(f, ins); }
       if (f.tgt) fight(f, f.tgt, dt, f.spd); else if (dist(f, { x: f.hx, y: f.hy }) > .4) go(f, f.hx, f.hy, dt, f.spd); else f.anim = 'idle';
@@ -131,7 +133,8 @@ DH.Raid = (() => {
       go(c, W + 3.6, DY + .5, dt, 1.75); c.anim = 'flee'; if (c.x > W + 3.2) c.gone = true;
     }
     S.finish = (win, retreated) => {
-      if (S.over) return; S.over = { win: !!win, retreated: !!retreated, team: S.zs.map(z => ({ id: z.id, e: z.ko ? 0 : clamp(Math.round(z.hp / z.max * 100), 1, 100), ko: !!z.ko })), stolen: S.stolen.map(s => ({ r: s.r, n: s.n })), eaten: S.eaten, cash: S.cash };
+      if (S.over || S.won && !win) return; // once the boss is down only a win counts
+      S.over = { win: !!win, retreated: !!retreated, team: S.zs.map(z => ({ id: z.id, e: z.ko ? 0 : clamp(Math.round(z.hp / z.max * 100), 1, 100), ko: !!z.ko })), stolen: S.stolen.map(s => ({ r: s.r, n: s.n })), eaten: S.eaten, cash: S.cash };
       S.ev('over', S.over);
     };
     const all = [...S.zs, ...S.foes, ...S.custs];
@@ -148,7 +151,7 @@ DH.Raid = (() => {
         const a = L[i], b = L[j], r = a.boss || b.boss ? .8 : .56; let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy); if (d >= r) continue; if (d < .01) { dx = .01; dy = rnd(-.01, .01); d = .015; }
         const p = (r - d) / 2 * m / d; if (free(a, a.x - dx * p, a.y - dy * p)) { a.x -= dx * p; a.y -= dy * p; } if (free(b, b.x + dx * p, b.y + dy * p)) { b.x += dx * p; b.y += dy * p; }
       }
-      if (S.zs.every(z => z.ko) || S.t > 180) S.finish(false);
+      if (S.won) { if ((S.wonT -= dt) <= 0) S.finish(true); } else if (S.zs.every(z => z.ko) || S.t > 180) S.finish(false);
     };
     return S;
   }
@@ -256,7 +259,7 @@ DH.Raid = (() => {
       box(10, 10, 62, 54, 12, '#7a4fa8', 3); btns.push({ x: 10, y: 10, w: 62, h: 54, f: () => S.finish(false, true) });
       ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(28, 17); ctx.lineTo(28, 45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(29, 18); for (let i = 0; i <= 8; i++) ctx.lineTo(29 + i * 3.4, 18 + Math.sin(i * .8 + t * 5) * 2); for (let i = 8; i >= 0; i--) ctx.lineTo(29 + i * 3.4, 34 + Math.sin(i * .8 + t * 5) * 2); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); text('RETREAT', 41, 54, 10, '#fff');
       const bw = Math.min(340, vw - (narrow ? 130 : 220)), bx = narrow ? 90 + bw / 2 + 10 : vw / 2; text(boss.name, bx, 21, narrow ? 15 : 19, '#ffe14a'); bar(bx, 36, bw, 15, boss.hp / boss.max, '#ff4a3a'); icon('star', bx - bw / 2 - 2, 43, 34);
-      const left = S.foes.filter(f => !f.dead && !f.boss).length; text(left ? left + ' cook' + (left > 1 ? 's' : '') + ' standing' : 'Finish the boss!', bx, 64, 12, '#fff');
+      const left = S.foes.filter(f => !f.dead && !f.boss).length; text(S.won ? 'The boss is down!' : left ? left + ' cook' + (left > 1 ? 's' : '') + ' standing' : 'Finish the boss!', bx, 64, 12, '#fff');
       // zombie portraits
       const n = S.zs.length, s = clamp((vw - 16) / n - 6, 30, 62), tot = n * (s + 6) - 6, py = vh - s - 24;
       S.zs.forEach((z, i) => {
