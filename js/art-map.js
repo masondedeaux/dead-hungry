@@ -111,7 +111,7 @@ window.DH = window.DH || {};
     line(c, [[-24, 5], [-24, -20]], OUT, 6); line(c, [[24, 5], [24, -20]], OUT, 6);
     box(c, -46, -28, 92, 25, 7, '#3a1657', 3.5);
     box(c, -42, -24, 84, 17, 5, null, 2, on ? '#8dff5c' : '#557a4a');
-    text(c, 'DEAD HUNGRY', 0, -15, 11, on ? '#d8ff9a' : '#8b9f7a');
+    text(c, ((window.DH.cafeName && window.DH.cafeName()) || 'Dead Hungry').toUpperCase(), 0, -15, Math.min(11, 135 / Math.max(11, ((window.DH.cafeName && window.DH.cafeName()) || '').length)), on ? '#d8ff9a' : '#8b9f7a');
     // skull with a fork through it
     c.save(); c.translate(0, -56); c.rotate(Math.sin(t * 1.5) * 0.04);
     c.save(); c.rotate(0.7); line(c, [[0, 34], [0, -26]], OUT, 8); line(c, [[0, 33], [0, -26]], '#dfe6f2', 4);

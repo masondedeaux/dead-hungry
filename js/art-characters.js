@@ -37,9 +37,25 @@ window.DH = window.DH || {};
     runner: { c: '#c3dc4a', sx: 0.9, sy: 1.02 },
     embalmer: { c: '#a9cfe2', sx: 0.96, sy: 1.04 },
     gutbuster: { c: '#b5b04a', sx: 1.28, sy: 1 },
-    star: { c: '#b48be0', sx: 1, sy: 1.03 }
+    star: { c: '#b48be0', sx: 1, sy: 1.03 },
+    skeleton: { c: '#f2ead6', sx: 0.95, sy: 1.03 },
+    witch: { c: '#8fd05c', sx: 0.96, sy: 1.02 },
+    werewolf: { c: '#957a66', sx: 1.12, sy: 1.04 },
+    pumpkin: { c: '#6f9a3c', sx: 1.02, sy: 1.02 },
+    frank: { c: '#9fb894', sx: 1.24, sy: 1.08 },
+    wizard: { c: '#f7c49a', sx: 1, sy: 1.02 },
+    dracula: { c: '#e9e4f2', sx: 0.98, sy: 1.06 }
   };
 
+  var MON = {
+    skeleton: { skin: '#f2ead6', hair: 'bald', hairColor: '#d8cfb8', shirt: '#332b48', pants: '#332b48', shoes: '#f2ead6', sleeve: 'none' },
+    witch: { skin: '#8fd05c', hair: 'long', shirt: '#3b2a55', pants: '#2b2140', shoes: '#2a2036', sleeve: 'long', lash: true, eye: '#8a3fd0' },
+    werewolf: { skin: '#957a66', hair: 'bald', hairColor: '#5e4a41', pants: '#4a5f8f', shoes: '#957a66', sleeve: 'short', shorts: true, eye: '#f2b01e', lash: false },
+    pumpkin: { skin: '#6f9a3c', hair: 'bald', hairColor: '#2f5a2c', shirt: '#2f5a34', pants: '#263f2a', shoes: '#4a3526', sleeve: 'long' },
+    frank: { skin: '#9fb894', hair: 'buzz', hairColor: '#221a28', shirt: '#3a3548', pants: '#2e2b3a', shoes: '#221a28', sleeve: 'long', lash: false, build: 1.04, eye: '#4a2c1d' },
+    wizard: { skin: '#f7c49a', hair: 'long', hairColor: '#f4f1fa', shirt: '#2f55c4', pants: '#26408f', shoes: '#7a4522', sleeve: 'long', lash: false, eye: '#2f6fb0' },
+    dracula: { skin: '#e9e4f2', hair: 'sidepart', hairColor: '#1c1424', shirt: '#2b2238', pants: '#221b2e', shoes: '#171020', sleeve: 'long', lash: false, eye: '#e0182c' }
+  };
   function randomLook(type, rng) {
     rng = rng || Math.random; type = type || 'local';
     function pick(a) { return a[Math.min(a.length - 1, Math.floor(rng() * a.length))]; }
@@ -64,6 +80,12 @@ window.DH = window.DH || {};
     else if (type === 'celeb') set({ hat: null, glasses: 'sun', shirtStyle: 'sequin', shirt: pick(['#ff4fa3', '#ffc93c', '#36d0e8']), sleeve: 'short', shoes: '#f6c62f', shorts: false, pants: '#5a2f7c', hair: pick(['quiff', 'long', 'afro', 'bob']), hairColor: pick(['#f5d67a', '#e25a9b', '#fdf3d8']) });
     else if (type === 'inspector') set({ hat: null, shirtStyle: 'suit', shirt: '#4a5578', sleeve: 'long', pants: '#3b4462', shoes: '#3b2c3f', shorts: false, glasses: 'square', hair: pick(['sidepart', 'bald', 'bun', 'sidepart']), beard: pick(['stache', null]) });
     else if (type === 'hunter') set({ hat: 'camocap', shirtStyle: 'camo', shirt: '#6f8544', pants: '#6b5a3a', shoes: '#4a2c1d', sleeve: 'short', shorts: false, beard: pick(['full', 'stache', null]), hair: pick(['mullet', 'buzz', 'ponytail', 'messy']), scar: 0.9 });
+    else if (MON.hasOwnProperty(type)) {
+      set({ hat: null, glasses: null, beard: null, freckles: false, shorts: false, skinTone: type });
+      set(MON[type]);
+      if (type === 'witch') L.hairColor = pick(['#f28c28', '#9a45e0']);
+      else if (type === 'werewolf') L.shirt = pick(['#b8433c', '#3f6fb0', '#c98a2e']);
+    }
     return L;
   }
   var DEFLOOK = randomLook('local', function () { return 0.35; });
@@ -108,7 +130,7 @@ window.DH = window.DH || {};
     P.nx = -14; P.ny = -22; P.fx = 13; P.fy = -23; P.nb = -3; P.fb = 3;
     P.sit = false; P.lnx = -5; P.lny = 0; P.lfx = 5; P.lfy = -1; P.knee = 1;
     P.shut = false; P.look = 0; P.mouth = null; P.over = 0; P.held = null; P.ha = 0; P.held2 = null;
-    P.red = false; P.drool = false; P.sweat = false; P.zzz = false; P.wide = false; P.chew = 0; P.front = false; P.sleep = false;
+    P.mon = null; P.red = false; P.drool = false; P.sweat = false; P.zzz = false; P.wide = false; P.chew = 0; P.front = false; P.sleep = false;
   }
   function stepLegs(p, amp, lift, f) {
     var a = sin(p) * amp, b = -a;
@@ -248,7 +270,11 @@ window.DH = window.DH || {};
     var kx, ky, pt = tone(L.pants);
     if (P.sit) { kx = fx - 1; ky = f > 0 ? hy + 4 : hy - 3; } else { kx = (hx + fx) / 2 + 2.2; ky = (hy + fy) / 2 - 1; }
     var ax = fx, ay = fy - 4;
-    if (L.shorts || z) {
+    if (P.mon === 'skeleton') {
+      seg(ctx, hx, hy, kx, ky, ax, ay, 2.8, BONE); el(ctx, kx, ky, 2.8, 2.8, BONE, 1.4); el(ctx, fx + 2, fy - 2.4, 5.6, 2.8, BONE, 1.8);
+      return;
+    }
+    if (L.shorts || (z && !P.mon)) {
       seg(ctx, hx, hy, kx, ky, ax, ay, 5, S.b);
       var k = L.shorts ? 0.1 : 0.5;
       seg(ctx, hx, hy, kx, ky, kx + (ax - kx) * k, ky + (ay - ky) * k, 7.4, pt.b);
@@ -260,9 +286,11 @@ window.DH = window.DH || {};
     var dx = hx - sx, dy = hy - sy, d = Math.sqrt(dx * dx + dy * dy) || 1, b = bend * (d < 17 ? 1.5 : 0.8);
     var ex = (sx + hx) / 2 - dy / d * -b, ey = (sy + hy) / 2 + dx / d * b + 1, sl = tone(L.shirtStyle === 'vest' ? '#4b4f73' : L.shirtStyle === 'overalls' ? (L.shirt2 || '#f4efe2') : L.shirt);
     if (item === 'pan' || item === 'bat' || item === 'mop' || item === 'launcher' || item === 'clip') held(ctx, item, hx, hy, itemA, t, null);
-    seg(ctx, sx, sy, ex, ey, hx, hy, 5.2, S.b);
+    if (P.mon === 'skeleton') { seg(ctx, sx, sy, ex, ey, hx, hy, 2.6, BONE); el(ctx, ex, ey, 2.6, 2.6, BONE, 1.4); }
+    else seg(ctx, sx, sy, ex, ey, hx, hy, P.mon === 'werewolf' ? 7 : 5.2, S.b);
+    if (P.mon === 'werewolf') poly(ctx, [ex - 3, ey - 3, ex - 8, ey + 1, ex - 3, ey + 1, ex - 5, ey + 6, ex + 2, ey + 3], S.b, 1.5);
     if (L.sleeve !== 'none') {
-      var k = L.sleeve === 'long' ? (z ? 0.45 : 0.72) : 0; // zombies have ripped cuffs
+      var k = L.sleeve === 'long' ? (P.mon ? 0.84 : z ? 0.45 : 0.72) : 0; // zombies have ripped cuffs
       if (k) seg(ctx, sx, sy, ex, ey, ex + (hx - ex) * k, ey + (hy - ey) * k, 6.6, sl.b);
       else seg(ctx, sx, sy, (sx + ex) / 2, (sy + ey) / 2, ex, ey, 6.8, sl.b);
       line(ctx, sx - 1, sy, (sx + ex) / 2 - 1, (sy + ey) / 2, sl.l, 1.5);
@@ -270,7 +298,7 @@ window.DH = window.DH || {};
     el(ctx, hx, hy, 4.1, 3.9, S.b, 1.9);
     if (z) { // bite mark + claws
       if (item === 'claw') { line(ctx, hx + 2, hy - 3, hx + 6, hy - 6, '#fff8dc', 1.8); line(ctx, hx + 4, hy, hx + 8, hy - 1, '#fff8dc', 1.8); line(ctx, hx + 3, hy + 2, hx + 7, hy + 4, '#fff8dc', 1.8); }
-      else if (bend < 0) el(ctx, (ex + hx) / 2, (ey + hy) / 2, 1.7, 1.4, '#a8325a');
+      else if (bend < 0 && !P.mon) el(ctx, (ex + hx) / 2, (ey + hy) / 2, 1.7, 1.4, '#a8325a');
     }
     if (item === 'tray' || item === 'fork' || item === 'spatula' || item === 'cloth') held(ctx, item, hx, hy, itemA, t, c.carry);
   }
@@ -289,6 +317,7 @@ window.DH = window.DH || {};
   }
   function torso(ctx, L, S, z, back, role, t, cls) {
     var T = tone(L.shirt), U = tone(L.shirt2 || '#f4efe2'), st = L.shirtStyle, i, x;
+    if (P.mon) { monTorso(ctx, L, S, back, t); trim(ctx, L, back, role); return; }
     if (z) poly(ctx, HEM, T.b, 2);
     torsoPath(ctx); ctx.fillStyle = T.b; ctx.fill();
     ctx.save(); ctx.clip();
@@ -328,6 +357,9 @@ window.DH = window.DH || {};
     }
     torsoPath(ctx); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
     if (z && role !== 'cook' && role !== 'serve') { poly(ctx, HOLE, S.d, 1.3); line(ctx, -5.5, -27.6, -0.5, -27, '#fff3d6', 1.3); if (cls === 'gutbuster') { line(ctx, 4, -31, 4, -20, OUT, 1.3); for (i = 0; i < 4; i++) line(ctx, 2, -30 + i * 3, 6, -30 + i * 3, OUT, 1.1); } }
+    trim(ctx, L, back, role);
+  }
+  function trim(ctx, L, back, role) {
     if (role === 'cook' || role === 'serve') {
       var ac = role === 'cook' ? '#fffaf0' : '#d8423c';
       if (back) { line(ctx, -11, -27, 11, -27, OUT, 4); line(ctx, -11, -27, 11, -27, ac, 2); el(ctx, -3, -27, 3.4, 2, ac, 1.2, 0.4); el(ctx, 3, -27, 3.4, 2, ac, 1.2, -0.4); }
@@ -442,6 +474,7 @@ window.DH = window.DH || {};
     else { ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y - 0.4); ctx.stroke(); }
   }
   function head(ctx, L, S, z, back, mood, role, t, cls) {
+    if (P.mon) { monHead(ctx, L, S, back, mood, role, t); return; }
     var H = tone(L.hairColor), hat = role === 'cook' ? 'toque' : role === 'clean' ? 'bandana' : L.hat, full = !!FULLHATS[hat], i;
     if (!back && !(full && (L.hair === 'afro' || L.hair === 'bun'))) hairBack(ctx, L.hair, H, t);
     if (back) el(ctx, 17, 3, 3.6, 4.6, S.b, 1.9);
@@ -519,15 +552,209 @@ window.DH = window.DH || {};
     }
   }
 
+  // ---------- Halloween staff ----------
+  var BONE = '#f2ead6';
+  var SKIRT = [-10, -25, 10, -25, 16, -7, 11, -10, 8, -5, 3, -9, -1, -5, -5, -9, -9, -5, -12, -10, -16, -7];
+  var ROBE = [-10, -25, 10, -25, 15, -6, 0, -4, -15, -6];
+  var CAPE = [-11, -43, 11, -43, 22, -3, 15, -7, 9, -2, 0, -6, -9, -2, -15, -7, -22, -3];
+  var LINING = [-10, -42, 10, -42, 18, -8, 9, -6, 0, -10, -9, -6, -18, -8];
+  function cape(ctx, back) {
+    poly(ctx, CAPE, '#1f1730', 2);
+    if (back) { line(ctx, -5, -37, -10, -9, '#4a3a68', 2.2); line(ctx, 1, -36, 1, -11, '#4a3a68', 2); line(ctx, 6, -37, 11, -9, '#4a3a68', 2.2); line(ctx, -20, -4, -15, -8, '#d8243c', 2); line(ctx, 20, -4, 15, -8, '#d8243c', 2); }
+    else poly(ctx, LINING, '#c01f38', 1.2);
+  }
+  function wolfTail(ctx, t) {
+    var s = sin(t * 4) * 2;
+    ctx.beginPath(); ctx.moveTo(-4, -22); ctx.quadraticCurveTo(-23, -24, -25 + s, -7); ctx.lineTo(-19 + s, -11); ctx.lineTo(-18 + s, -5); ctx.quadraticCurveTo(-13, -16, -3, -15); ctx.closePath();
+    ctx.fillStyle = '#957a66'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke(); line(ctx, -22 + s, -10, -19 + s, -15, '#d8c8b6', 2.4);
+  }
+  function leaf(ctx, x, y, rot) { el(ctx, x, y, 4.6, 2.4, '#72b845', 1.3, rot); }
+  function monTorso(ctx, L, S, back, t) {
+    var m = P.mon, T = tone(L.shirt), i, y;
+    if (m === 'witch') poly(ctx, SKIRT, T.b, 2);
+    else if (m === 'wizard') { poly(ctx, ROBE, T.b, 2); line(ctx, -13, -7.5, 13, -7.5, '#ffd257', 2.4); }
+    torsoPath(ctx); ctx.fillStyle = T.b; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = OUT; ctx.stroke();
+    if (m === 'skeleton') {
+      line(ctx, back ? 0 : 2, -40, 0, -19, BONE, 3);
+      for (i = 0; i < 3; i++) {
+        y = -37 + i * 5.6;
+        ctx.beginPath(); ctx.moveTo(-9, y + 2.5); ctx.quadraticCurveTo(-6, y - 2, 1, y); ctx.quadraticCurveTo(8, y - 2, 10, y + 2.5); ctx.lineWidth = 2.6; ctx.strokeStyle = BONE; ctx.stroke();
+      }
+      if (back) for (i = 0; i < 5; i++) el(ctx, 0, -39 + i * 4.6, 2.4, 1.6, BONE, 1);
+      el(ctx, 0, -19.5, 7, 3, BONE, 1.3);
+    } else if (m === 'witch') {
+      line(ctx, -10.5, -23, 10.5, -23, '#8a3fd0', 3.6); if (!back) el(ctx, 3, -23, 2.6, 2.2, '#ffd257', 1.2);
+      line(ctx, -5, -18, -8, -9, T.d, 1.8); line(ctx, 5, -18, 8, -9, T.d, 1.8);
+    } else if (m === 'werewolf') {
+      if (!back) { poly(ctx, [-5, -43, 8, -43, 5, -37, 3, -39, 1, -33, -2, -38], S.b, 1.4); line(ctx, -9, -31, -3, -26, S.b, 2.4); line(ctx, -8, -34, -2, -29, S.b, 2); }
+      else { line(ctx, -5, -36, 2, -26, S.b, 2.4); line(ctx, 0, -38, 6, -29, S.b, 2); }
+      poly(ctx, [-10.5, -20, -8, -15, -5, -19, -2, -14, 2, -19, 5, -15, 8, -19, 10.5, -20], T.b, 1.6);
+    } else if (m === 'pumpkin') {
+      ctx.beginPath(); ctx.moveTo(-8, -41); ctx.bezierCurveTo(12, -36, -13, -26, 7, -18); ctx.lineWidth = 2.4; ctx.strokeStyle = '#72b845'; ctx.stroke();
+      leaf(ctx, -5, -30, 0.6); leaf(ctx, 6, -36, -0.5); leaf(ctx, 3, -22, -0.7); leaf(ctx, -8, -19, 0.9); leaf(ctx, 9, -19, -0.9);
+    } else if (m === 'frank') {
+      if (!back) { poly(ctx, [-3, -43, 3, -28, 9, -43], '#6b5a70', 1.4); line(ctx, -4, -42, 2, -27, OUT, 1.4); line(ctx, 10, -42, 4, -27, OUT, 1.4); el(ctx, 3, -23, 1.3, 1.3, '#cfd6e6', 0.8); }
+      else line(ctx, 0, -40, 0, -19, T.d, 1.8);
+      poly(ctx, [-9, -27, -4, -28, -3, -23, -8, -22], '#5c5270', 1.2);
+    } else if (m === 'wizard') {
+      line(ctx, -11, -24, 11, -24, '#ffd257', 3); star5(ctx, -6, -33, 3.4, '#ffe680'); star5(ctx, 6, -15, 3, '#ffe680'); star5(ctx, -8, -12, 2.4, '#ffe680');
+      if (back) star5(ctx, 4, -34, 4, '#ffe680');
+    } else if (m === 'dracula' && !back) {
+      poly(ctx, [-4, -43, 3, -26, 10, -43], '#fffaf0', 1.4); poly(ctx, [-7, -27, -1, -34, 3, -27, 7, -34, 12, -27, 10, -20, -9, -20], '#8f1c34', 1.4); el(ctx, 3, -37, 2.2, 2.6, '#ff3b52', 1.2);
+    }
+  }
+  function strokeFill(ctx, col, lw) { ctx.fillStyle = col; ctx.fill(); ctx.lineWidth = lw; ctx.strokeStyle = OUT; ctx.stroke(); }
+  function collar(ctx, back) {
+    var s, k;
+    for (k = 0; k < 2; k++) {
+      s = k ? 1 : -1;
+      poly(ctx, [s * 3, 21, s * 25, -5, s * 21, 17, s * 11, 23], '#1f1730', 2);
+      if (!back) poly(ctx, [s * 7, 19, s * 22, 0, s * 19, 15, s * 11, 20], '#d8243c', 0);
+    }
+    if (back) {
+      ctx.beginPath(); ctx.moveTo(-23, -3); ctx.quadraticCurveTo(0, 18, 23, -3); ctx.lineTo(19, 19); ctx.quadraticCurveTo(0, 27, -19, 19); ctx.closePath(); strokeFill(ctx, '#1f1730', 2);
+      ctx.beginPath(); ctx.moveTo(-22, -2); ctx.quadraticCurveTo(0, 18, 22, -2); ctx.lineWidth = 2.6; ctx.strokeStyle = '#d8243c'; ctx.stroke();
+    }
+  }
+  function monEyes(ctx, L, S, mood) {
+    var lid = mood === 'angry' ? 0.7 : 0;
+    eye(ctx, -2, 0, 5, 6, L, S, false, lid, mood, -1); eye(ctx, 11, 0, 4.4, 5.8, L, S, false, lid, mood, 1);
+  }
+  function brows(ctx, col, w, mood) {
+    var tilt = mood === 'angry' || P.red ? 2.8 : mood === 'scared' || P.sweat ? -2.4 : 0;
+    line(ctx, -8, -9 - tilt * 0.7, 2, -9 + tilt * 0.7, col, w); line(ctx, 8, -9 + tilt * 0.7, 16, -9 - tilt * 0.7, col, w);
+  }
+  function monMouth(mood, def) { return P.mouth || (mood === 'angry' ? 'frown' : mood === 'scared' ? 'wavy' : mood === 'happy' ? 'grin' : def); }
+  function fangs(ctx, x, y) { poly(ctx, [x - 4.6, y, x - 1.8, y, x - 3.2, y + 5], '#ffffff', 1); poly(ctx, [x + 1.8, y - 0.4, x + 4.6, y - 0.4, x + 3.2, y + 4.6], '#ffffff', 1); }
+  function skullHead(ctx, back, mood) {
+    var i, open = P.mouth === 'roar' || P.mouth === 'scream' || P.mouth === 'open' ? 4 : P.mouth === 'chew' ? 1 + P.chew : 0;
+    ctx.beginPath(); ctx.moveTo(-10, 8); ctx.lineTo(-9, 16 + open); ctx.quadraticCurveTo(3, 21 + open, 13, 16 + open); ctx.lineTo(14, 8); ctx.closePath(); strokeFill(ctx, BONE, 2);
+    ctx.beginPath(); ctx.moveTo(-12, 11); ctx.bezierCurveTo(-24, -6, -14, -20, 1, -20); ctx.bezierCurveTo(17, -20, 24, -5, 16, 10); ctx.quadraticCurveTo(2, 14, -12, 11); ctx.closePath(); strokeFill(ctx, BONE, 2.2);
+    if (back) { line(ctx, -2, -19, 2, -12, OUT, 1.4); line(ctx, 2, -12, -2, -7, OUT, 1.4); line(ctx, -2, -7, 1, -2, OUT, 1.4); line(ctx, -10, 8, 12, 8, '#b9ad93', 2); return; }
+    el(ctx, -3, -1, 6.2, 6.8, '#24142e', 1.4); el(ctx, 11, -1, 4.8, 6, '#24142e', 1.4);
+    var g = P.red ? '#ff3b3b' : '#7ff0ff';
+    if (P.shut) { line(ctx, -6, 0, 0, 0, g, 1.8); line(ctx, 9, 0, 13, 0, g, 1.8); }
+    else { el(ctx, -2 + P.look, 0, 2.2, 2.2, g); el(ctx, 11.5 + P.look, 0, 1.9, 1.9, g); }
+    if (mood === 'angry' || P.red) { line(ctx, -10, -11, 2, -6, OUT, 2.4); line(ctx, 7, -6, 16, -11, OUT, 2.4); }
+    poly(ctx, [5, 4, 8, 9, 2.5, 9], '#24142e', 0);
+    if (open > 2) el(ctx, 3, 14, 7, 3.4, '#24142e', 1.4);
+    line(ctx, -5, 12, 12, 12, OUT, 1.4); for (i = 0; i < 6; i++) line(ctx, -4 + i * 3, 10, -4 + i * 3, 14, OUT, 1.2);
+  }
+  function pumpkinHead(ctx, back, mood, t) {
+    var f = 0.85 + sin(t * 5) * 0.15, i, glow = P.red ? '#ff7a3c' : '#ffe45c';
+    ctx.save(); ctx.globalAlpha *= 0.22 * f; el(ctx, 0, -1, 29, 26, '#ffb52e'); ctx.restore();
+    el(ctx, -11, 0, 11, 17, '#ee7a18', 2.2); el(ctx, 11, 0, 11, 17, '#ee7a18', 2.2); el(ctx, 0, 0, 14, 19, '#ff931f', 2.2);
+    ctx.beginPath(); ctx.moveTo(-3, -17); ctx.quadraticCurveTo(-4, -28, 5, -29); ctx.lineTo(7, -24); ctx.quadraticCurveTo(2, -23, 3, -17); ctx.closePath(); strokeFill(ctx, '#5f8a34', 2);
+    leaf(ctx, -8, -18, 0.3);
+    if (back) {
+      ctx.beginPath(); ctx.moveTo(-5, -16); ctx.quadraticCurveTo(-11, 0, -5, 16); ctx.moveTo(5, -16); ctx.quadraticCurveTo(11, 0, 5, 16); ctx.lineWidth = 2; ctx.strokeStyle = '#b9540f'; ctx.stroke();
+      line(ctx, -15, -9, -18, 0, '#ffc15a', 2.2); return;
+    }
+    if (P.shut) { line(ctx, -10, -2, -1, -2, glow, 3); line(ctx, 8, -2, 15, -2, glow, 3); }
+    else {
+      var d = mood === 'angry' || P.red ? 4 : 0;
+      poly(ctx, [-11, 1, -5.5, -9 + d, 0, 1], glow, 1.8); poly(ctx, [7, 1, 11.5, -8 + d, 16, 1], glow, 1.8);
+    }
+    poly(ctx, [2, 2, 5.5, 6, -1, 6], glow, 1.2);
+    var o = P.mouth === 'roar' || P.mouth === 'scream' || P.mouth === 'open' ? 4 : P.mouth === 'chew' ? P.chew * 1.5 : 0;
+    var sad = mood === 'angry' || mood === 'scared' ? -5 : 0;
+    poly(ctx, [-11, 8, -6, 10 + sad / 2, -3, 8 + sad, 0, 11 + sad, 4, 8.5 + sad, 8, 11 + sad, 10, 8 + sad, 16, 8, 12, 14 + o, 8, 13 + o, 5, 16 + o, 1, 13 + o, -3, 15 + o, -6, 12 + o], glow, 1.8);
+  }
+  function monHead(ctx, L, S, back, mood, role, t) {
+    var m = P.mon, H = tone(L.hairColor), hat = role === 'cook' ? 'toque' : role === 'clean' ? 'bandana' : null, i, s;
+    if (m === 'skeleton') skullHead(ctx, back, mood);
+    else if (m === 'pumpkin') { pumpkinHead(ctx, back, mood, t); hat = null; }
+    else if (m === 'werewolf') {
+      for (i = 0; i < 2; i++) { s = i ? 1 : -1; poly(ctx, [s * 5, -13, s * 18, -31, s * 19, -6], S.b, 2); if (!back) poly(ctx, [s * 10, -15, s * 16, -25, s * 16, -11], '#e2929a', 0); }
+      poly(ctx, [-15, -9, -24, -3, -18, 0, -25, 8, -17, 8, -20, 16, -9, 14, 0, 21, 9, 14, 20, 16, 17, 8, 25, 8, 18, 0, 24, -3, 15, -9], S.b, 2);
+      headPath(ctx); ctx.fillStyle = S.b; ctx.fill();
+      if (back) { poly(ctx, [-9, -5, -5, 4, -2, -2, 0, 9, 3, -2, 6, 4, 9, -5, 0, -15], H.b, 0); line(ctx, -11, -12, -6, -15, S.l, 2.2); }
+      else {
+        poly(ctx, [-7, -17, -1, -10, 3, -17, 7, -10, 10, -16], H.b, 0);
+        monEyes(ctx, L, S, mood); brows(ctx, H.d, 3.2, mood);
+        el(ctx, 7, 10, 11, 7.6, '#d8c8b6', 2); el(ctx, 10, 5.6, 4.4, 3, '#2a1a28', 1.2); el(ctx, 9, 4.8, 1.4, 0.8, '#fff');
+        var mw = monMouth(mood, 'smile'); mouth(ctx, mw, 8, 13, false); if (mw !== 'o') fangs(ctx, 8, 13);
+      }
+    } else if (m === 'frank') {
+      for (i = 0; i < 2; i++) { s = i ? 1 : -1; line(ctx, s * 15, 9, s * 23, 9, OUT, 8); line(ctx, s * 15, 9, s * 23, 9, '#b9c2d6', 4.4); line(ctx, s * 23, 5, s * 23, 13, OUT, 6); line(ctx, s * 23, 5, s * 23, 13, '#dfe7f5', 2.6); }
+      poly(ctx, [-18, -18, 19, -18, 19, 10, 13, 18, -12, 18, -18, 10], S.b, 2.2);
+      if (back) {
+        poly(ctx, [-19, -20, 20, -20, 20, 2, 14, -1, 9, 5, 3, 0, -3, 5, -9, 0, -15, 4, -19, 1], H.b, 2);
+        line(ctx, -11, 11, 12, 11, OUT, 1.6); for (i = 0; i < 6; i++) line(ctx, -10 + i * 4, 8.5, -10 + i * 4, 13.5, OUT, 1.3);
+      } else {
+        monEyes(ctx, L, S, mood); brows(ctx, H.b, 4, mood);
+        poly(ctx, [-19, -20, 20, -20, 20, -9, 15, -13, 11, -10, 6, -14, 1, -10, -4, -14, -9, -9, -13, -12, -13, 0, -19, 0], H.b, 2);
+        line(ctx, -10, -17, 8, -17, '#4d4264', 2);
+        el(ctx, 7, 6, 3, 2.6, S.l, 1.6);
+        mouth(ctx, monMouth(mood, 'flat'), 4, 12.5, false);
+        line(ctx, -15, 4, -8, 10, OUT, 1.4); for (i = 0; i < 3; i++) line(ctx, -14.6 + i * 2.6, 6.6 + i * 2.2, -12 + i * 2.6, 3.8 + i * 2.2, OUT, 1.2);
+      }
+    } else if (m === 'dracula') {
+      if (!back) collar(ctx, false);
+      for (i = 0; i < (back ? 2 : 1); i++) { s = i ? 1 : -1; poly(ctx, [s * 14, -2, s * 24, -8, s * 17, 9], S.b, 1.8); }
+      headPath(ctx); strokeFill(ctx, S.b, 2.2);
+      if (back) { cap(ctx, H, true, -1); line(ctx, -6, -15, -9, 6, '#4d3a68', 2); line(ctx, 3, -16, 2, 8, '#4d3a68', 2); }
+      else {
+        monEyes(ctx, L, S, mood);
+        if (!P.shut) { el(ctx, -1 + P.look * 0.9, 0.8, 2.4, 2.6, '#ff2038'); el(ctx, 12 + P.look * 0.9, 0.8, 2.2, 2.6, '#ff2038'); }
+        brows(ctx, H.b, 2.8, mood);
+        poly(ctx, [-18, 6, -20, -12, -9, -21, 4, -22, 17, -17, 19, -3, 14, -11, 8, -13, 5, -6, 1, -13, -8, -12, -13, -6, -14, 6], H.b, 2);
+        line(ctx, -9, -17, 4, -18, '#6a5590', 2);
+        poly(ctx, [5.5, 1, 10, 7, 5, 7.6], S.l, 1.4);
+        var md = monMouth(mood, 'smile'); mouth(ctx, md, 5.5, 11.5, false); if (md !== 'o') fangs(ctx, 5.5, 12);
+      }
+    } else { // witch and wizard
+      var wz = m === 'wizard';
+      if (!back) drape(ctx, H, wz ? 20 : 30, wz ? 18 : 22);
+      headPath(ctx); strokeFill(ctx, S.b, 2.2);
+      if (back) {
+        drape(ctx, H, wz ? 28 : 31, wz ? 19 : 22); line(ctx, -6, -8, -8, 20, H.d, 1.8); line(ctx, 6, -8, 8, 20, H.d, 1.8);
+      } else {
+        monEyes(ctx, L, S, mood); brows(ctx, wz ? '#ffffff' : OUT, wz ? 4 : 2.4, mood);
+        if (wz) {
+          ctx.beginPath(); ctx.moveTo(-16, 3); ctx.quadraticCurveTo(-3, 12, 6, 8); ctx.quadraticCurveTo(14, 11, 18, 3); ctx.quadraticCurveTo(21, 22, 10, 28); ctx.lineTo(5, 39); ctx.lineTo(1, 30); ctx.quadraticCurveTo(-18, 26, -16, 3); ctx.closePath(); strokeFill(ctx, H.b, 2);
+          line(ctx, -5, 18, -1, 27, H.d, 1.6); line(ctx, 10, 18, 7, 29, H.d, 1.6);
+          mouth(ctx, monMouth(mood, 'flat'), 6, 13.5, false);
+          el(ctx, 1, 9.6, 6, 2.8, H.b, 1.4, -0.25); el(ctx, 12, 9.2, 5, 2.6, H.b, 1.4, 0.25); el(ctx, 7, 5.6, 3.4, 3, S.l, 1.6);
+        } else {
+          poly(ctx, [-14, -12, 2, -13, -8, -7, -13, 4], H.b, 1.6);
+          poly(ctx, [6, -1, 15, 8, 5, 7.6], S.b, 1.6); el(ctx, 11, 6, 1.1, 1.1, '#4f8a30');
+          mouth(ctx, monMouth(mood, 'grin'), 4.5, 12, false);
+        }
+      }
+      // signature hat
+      var hc = wz ? '#2f55c4' : '#2c2140';
+      ctx.beginPath(); ctx.moveTo(-15, -11);
+      if (wz) { ctx.quadraticCurveTo(-8, -24, 2, -38); ctx.quadraticCurveTo(7, -25, 16, -12); }
+      else { ctx.lineTo(-7, -30); ctx.lineTo(-18, -37); ctx.lineTo(5, -34); ctx.lineTo(15, -12); }
+      ctx.closePath(); strokeFill(ctx, hc, 2);
+      el(ctx, 0, -11, 26, 5.6, hc, 2);
+      line(ctx, -13, -15, 14, -16, wz ? '#ffd257' : '#9a4fe0', 4.4);
+      if (wz) { star5(ctx, 1, -25, 4.6, '#ffe680', 1); star5(ctx, -6, -19, 2.4, '#ffe680'); star5(ctx, 8, -19, 2, '#ffe680'); }
+      else if (!back) { ctx.beginPath(); ctx.rect(1, -19, 7, 6); ctx.lineWidth = 2; ctx.strokeStyle = '#ffd257'; ctx.stroke(); }
+      hat = null;
+    }
+    if (hat) hatDraw(ctx, hat, L, back);
+    if (m === 'werewolf' && hat) for (i = 0; i < 2; i++) { s = i ? 1 : -1; poly(ctx, [s * 11, -15, s * 19, -31, s * 20, -10], S.b, 2); }
+    if (m === 'dracula' && back) collar(ctx, true);
+    if (!back) {
+      if (P.drool) el(ctx, 9.5, 19 + sin(t * 6), 1.7, 3.6 + sin(t * 6), '#b8f06a', 1);
+      if (P.sweat || mood === 'scared') { i = (t * 1.6) % 1; el(ctx, -23 - i * 4, -8 + i * 9, 1.9, 2.8, '#7fd4ff', 1.1); i = (t * 1.6 + 0.5) % 1; el(ctx, 24 + i * 4, -9 + i * 9, 1.9, 2.8, '#7fd4ff', 1.1); }
+    }
+  }
+
   // ---------- public: draw ----------
   function draw(ctx, c, t) {
     c = c || {}; t = t || 0;
     var L = c.look || DEFLOOK, z = !!c.zombie, dir = c.dir | 0, back = dir === 2 || dir === 3, flip = dir === 1 || dir === 2;
-    var a = c.anim || 'idle', ph = typeof c.phase === 'number' ? c.phase : t, sd = L.seed || 0, cls = z ? (c.skinTone || L.skinTone || 'shambler') : null, Z = ZC[cls] || ZC.shambler;
-    var base = tone(L.skin).b, S = z ? tone(Z.c) : c.infect > 0 ? mixTone(base, ZC.shambler.c, c.infect) : tone(base);
+    var a = c.anim || 'idle', ph = typeof c.phase === 'number' ? c.phase : t, sd = L.seed || 0, cls = z ? (c.skinTone || L.skinTone || 'shambler') : null, mon = MON.hasOwnProperty(L.type) ? L.type : MON.hasOwnProperty(cls) ? cls : null;
+    if (mon) cls = mon;
+    var Z = ZC[cls] || ZC.shambler;
+    var base = tone(L.skin).b, S = z || mon ? tone(Z.c) : c.infect > 0 ? mixTone(base, ZC.shambler.c, c.infect) : tone(base);
     if (a === 'sleep') back = false;
     var f = back ? -1 : 1, sx = (z ? Z.sx : 1) * (L.build || 1), sy = z ? Z.sy : 1, mood = c.mood || 'ok', role = c.role;
     pose(a, ph, t, z, sd, f, c);
+    P.mon = mon;
     ctx.save();
     if (typeof c.alpha === 'number') ctx.globalAlpha *= c.alpha < 0 ? 0 : c.alpha > 1 ? 1 : c.alpha;
     ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -539,12 +766,14 @@ window.DH = window.DH || {};
     if (P.sleep) { ctx.translate(44, -10); ctx.rotate(-PI / 2); }
     ctx.translate(P.x, P.jump);
     var hy = -19 + P.y;
+    if (mon === 'dracula' && !back) { ctx.save(); ctx.translate(0, P.y); cape(ctx, false); ctx.restore(); }
     leg(ctx, 5, hy, P.lfx, P.lfy, L, S, z, f); leg(ctx, -5, hy, P.lnx, P.lny, L, S, z, f);
     ctx.translate(0, -20 + P.y); ctx.rotate(P.lean); ctx.translate(0, 20);
     var h1 = P.held === 'claw' ? 'claw' : null;
     if (back) {
       if (P.front) { arm(ctx, 9, -37, P.fx, P.fy, P.fb, L, S, z, c, t, P.held2 || h1, 0); arm(ctx, -9, -37, P.nx, P.ny, P.nb, L, S, z, c, t, P.held, P.ha); }
       torso(ctx, L, S, z, true, role, t, cls);
+      if (mon === 'dracula') cape(ctx, true); else if (mon === 'werewolf') wolfTail(ctx, t);
       if (!P.front) { arm(ctx, -10.5, -37, P.nx, P.ny, P.nb, L, S, z, c, t, P.held, P.ha); arm(ctx, 10.5, -37, P.fx, P.fy, P.fb, L, S, z, c, t, null, 0); }
     } else {
       if (!P.over) arm(ctx, 10, -37, P.fx, P.fy, P.fb, L, S, z, c, t, P.held2 || h1, 0);
@@ -569,12 +798,15 @@ window.DH = window.DH || {};
   // ---------- public: portrait ----------
   function portrait(ctx, look, zombie, size, t, mood) {
     var L = look || DEFLOOK, z = !!zombie; t = t || 0; size = size || 64;
-    var cls = z ? (L.skinTone || 'shambler') : null, Z = ZC[cls] || ZC.shambler, S = z ? tone(Z.c) : tone(L.skin), k = size / 68, tt = t + (L.seed || 0);
-    resetPose(); P.shut = (tt % 3.7) < 0.13; P.look = sin(tt * 0.7) * 0.8; P.drool = z && mood === 'angry';
+    var cls = z ? (L.skinTone || 'shambler') : null, mon = MON.hasOwnProperty(L.type) ? L.type : MON.hasOwnProperty(cls) ? cls : null;
+    if (mon) cls = mon;
+    var Z = ZC[cls] || ZC.shambler, S = z || mon ? tone(ZC[cls] ? Z.c : L.skin) : tone(L.skin), k = size / 68, tt = t + (L.seed || 0);
+    resetPose(); P.shut = (tt % 3.7) < 0.13; P.look = sin(tt * 0.7) * 0.8; P.drool = z && mood === 'angry'; P.mon = mon;
     ctx.save(); ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     ctx.beginPath(); ctx.rect(-size / 2, -size / 2, size, size); ctx.clip();
     ctx.scale(k, k); ctx.translate(-1, 63.5);
     ctx.save(); ctx.translate(0, sin(tt * 2.2) * 0.5); if (z) ctx.scale(1 + (Z.sx - 1) * 0.4, 1);
+    if (mon === 'dracula') cape(ctx, false);
     seg(ctx, 11, -36, 14, -28, 14, -18, 7, tone(L.shirt).b); seg(ctx, -11, -36, -14, -28, -14, -18, 7, tone(L.shirt).b);
     torso(ctx, L, S, z, false, L.role || null, t, cls);
     ctx.translate(1, -45); ctx.rotate(sin(tt * 1.1) * (z ? 0.06 : 0.025)); ctx.translate(0, -15);

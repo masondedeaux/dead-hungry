@@ -81,7 +81,7 @@ DH.Render = (() => {
   function drawItem(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), d = G.def(i); if (R.ghost && R.ghost.item === i) return;
     drawSprite(i.type, i.rot, x, y);
-    if (F.hasDynamic && F.hasDynamic(i.type)) { ctx.save(); ctx.translate(x, y); guard(() => F.drawDynamic(ctx, i.type, i.rot, R.t + i.id, { active: !!(i.cook && i.cook.phase === 'cook'), on: true })); ctx.restore(); }
+    if (F.hasDynamic && F.hasDynamic(i.type)) { ctx.save(); ctx.translate(x, y); guard(() => F.drawDynamic(ctx, i.type, i.rot, R.t + i.id, { active: !!(i.cook && i.cook.phase === 'cook' && G.cookAt(i)), paused: !!(i.cook && i.cook.phase === 'cook'), on: true })); ctx.restore(); }
     if (i.dish) { icon(i.dish.bad ? 'spoiled' : i.dish.r, x, y - 52, 44); }
     if (i.cook && i.cook.phase !== 'cook') icon(i.cook.phase === 'spoiled' ? 'spoiled' : i.cook.r, x, y - 54, i.cook.phase === 'prep' ? 28 : 40);
     if (d.cat === 'table') G.VEC.forEach((v, r) => { const c = G.itemAt(i.x - v[0], i.y - v[1], 'chair'); if (c && c.rot === r && (c.food || c.dirty)) { const [px, py] = P(cx - v[0] * .22, cy - v[1] * .22, 38); icon(c.food || 'dirty_plate', px, py, 30); } });
@@ -89,7 +89,7 @@ DH.Render = (() => {
   function itemOver(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), c = i.cook;
     if (c) {
-      if (c.phase === 'cook') { bar(x, y - 96, 52, 9, c.t / c.dur, '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); const s = Math.ceil(c.dur - c.t); text(s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
+      if (c.phase === 'cook') { const idle = !i.claim; bar(x, y - 96, 52, 9, c.t / c.dur, idle ? '#a9a2b5' : '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); if (idle) { const by = y - 128 + Math.sin(R.t * 3) * 3; bubble(x, by, 15); icon('role_cook', x, by, 22); } const s = Math.ceil(c.dur - c.t); text(s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
       else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon(G.findCounter(c.r) ? 'check' : 'warning', x + 15, by - 13, 18); }
     } else if (G.def(i).cat === 'stove' && !R.build) { const by = y - 92 + Math.sin(R.t * 2.5 + i.id) * 3; bubble(x, by, 15); icon('plus', x, by, 20); }
     if (i.dish) { const low = i.dish.t / i.dish.max; if (i.dish.bad) { bubble(x, y - 98, 16, '#c9e79a'); icon('trash', x, y - 98, 22); } else { text('' + i.dish.n, x + 15, y - 38, 14, '#fff'); if (low < .4) bar(x, y - 80, 34, 5, low / .4, '#9bd14a'); } }
@@ -115,8 +115,8 @@ DH.Render = (() => {
     L.forEach(e => { if (e.sign) { const [x, y] = P(G.W(), G.doorY + .5); ctx.save(); ctx.translate(x, y); guard(() => F.drawOpenSign(ctx, S.open, R.t)); ctx.restore(); } else if (e.i) drawItem(e.i); else if (e.a) drawActor(e.a); else if (e.f) { const [x, y] = P(...G.center(e.f)); drawSprite(e.f.type, e.f.rot, x, y, true); } else { const [x, y] = P(G.W(), G.doorY + e.p - 1); ctx.save(); ctx.translate(x, y); guard(() => F.drawDoorPost(ctx, e.p - 1, R.t)); ctx.restore(); } });
     if (R.sel && S.items.includes(R.sel)) { const s = R.sel, [w, h] = G.foot(s.type, s.rot); tileDiamond(s.x, s.y, w, h); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe14a'; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.t * 30; ctx.stroke(); ctx.setLineDash([]); }
     if (R.ghost) {
-      const g = R.ghost, [w, h] = G.foot(g.type, g.rot), why = G.canPlace(g.type, g.x, g.y, g.rot, g.item); g.why = why; tileDiamond(g.x, g.y, w, h); ctx.fillStyle = why ? 'rgba(255,70,60,.5)' : 'rgba(130,255,90,.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = why ? '#ff5a4a' : '#b9ff6a'; ctx.stroke();
-      const [x, y] = P(g.x + w / 2, g.y + h / 2); ctx.globalAlpha = .85; drawSprite(g.type, g.rot, x, y - 5 - Math.sin(R.t * 5) * 3); ctx.globalAlpha = 1;
+      const g = R.ghost, [w, h] = G.foot(g.type, g.rot), key = [g.x, g.y, g.rot, G.rev] + ''; if (g.key !== key) { g.key = key; g.why = G.canPlace(g.type, g.x, g.y, g.rot, g.item); } const why = g.why, gl = Math.min(1, dt * 22); g.dx = g.dx === undefined ? g.x + w / 2 : g.dx + (g.x + w / 2 - g.dx) * gl; g.dy = g.dy === undefined ? g.y + h / 2 : g.dy + (g.y + h / 2 - g.dy) * gl; tileDiamond(g.x, g.y, w, h); ctx.fillStyle = why ? 'rgba(255,70,60,.5)' : 'rgba(130,255,90,.5)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = why ? '#ff5a4a' : '#b9ff6a'; ctx.stroke();
+      const [x, y] = P(g.dx, g.dy); ctx.globalAlpha = .85; drawSprite(g.type, g.rot, x, y - 5 - Math.sin(R.t * 5) * 3); ctx.globalAlpha = 1;
       const cat = D.furniture[g.type].cat; if (cat === 'chair') { const v = G.VEC[g.rot], ok = G.itemAt(g.x + v[0], g.y + v[1], 'table'), a = P(g.x + .5 + v[0] * .6, g.y + .5 + v[1] * .6), b = P(g.x + .5 + v[0] * 1.1, g.y + .5 + v[1] * 1.1); ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.strokeStyle = ok ? '#b9ff6a' : '#ffc23a'; ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.stroke(); ctx.beginPath(); ctx.arc(b[0], b[1], 7, 0, 7); ctx.fillStyle = ctx.strokeStyle; ctx.fill(); }
       if (why) text(why, x, y - 118, 14, '#ff9a8a');
     }
@@ -150,12 +150,16 @@ DH.Render = (() => {
 
   R.init = canvas => {
     cv = canvas; ctx = cv.getContext('2d'); resize(); window.addEventListener('resize', () => { resize(); R.fit(); });
-    const ps = new Map(); let moved = 0, start = null, pinch = 0, dragGhost = false;
+    const ps = new Map(); let moved = 0, start = null, pinch = 0, dragGhost = false, grab = null, off = null;
     cv.addEventListener('pointerdown', e => {
       try { cv.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ } ps.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; start = [e.clientX, e.clientY];
       if (ps.size === 2) { const [a, b] = [...ps.values()]; pinch = Math.hypot(a[0] - b[0], a[1] - b[1]); }
-      if (R.ghost) { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [x, y] = toScreen(g.x + w / 2, g.y + h / 2, 20); dragGhost = Math.hypot(e.clientX - x, e.clientY - y) < 52 * R.cam.z; } else dragGhost = false;
+      if (R.ghost) { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [x, y] = toScreen(g.x + w / 2, g.y + h / 2, 20); dragGhost = Math.hypot(e.clientX - x, e.clientY - y) < Math.max(44, 66 * R.cam.z); if (dragGhost) holdAt(g, e.clientX, e.clientY); } else dragGhost = false;
+      grab = R.build && !R.ghost && ps.size === 1 ? pick(e.clientX, e.clientY).item || null : null;
     });
+    // remember where the piece was grabbed, so it does not jump under the finger
+    const holdAt = (o, cx, cy) => { const [tx, ty] = toTile(cx, cy); off = [o.x - tx, o.y - ty]; };
+    const dragTo = (cx, cy) => { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [tx, ty] = toTile(cx, cy); g.x = Math.max(0, Math.min(G.W() - w, Math.round(tx + off[0]))); g.y = Math.max(0, Math.min(G.H() - h, Math.round(ty + off[1]))); };
     const moveGhost = (cx, cy) => { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [tx, ty] = toTile(cx, cy); g.x = Math.max(0, Math.min(G.W() - w, Math.floor(tx - (w - 1) / 2))); g.y = Math.max(0, Math.min(G.H() - h, Math.floor(ty - (h - 1) / 2))); };
     cv.addEventListener('pointermove', e => {
       const p = ps.get(e.pointerId);
@@ -163,10 +167,11 @@ DH.Render = (() => {
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; ps.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
       if (ps.size === 2) { const [a, b] = [...ps.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) R.zoom(n / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = n; return; }
       if (moved < 7) return;
-      if (R.ghost && dragGhost) { R.ghost.pinned = true; moveGhost(e.clientX, e.clientY); return; }
+      if (R.ghost && dragGhost) { R.ghost.pinned = true; dragTo(e.clientX, e.clientY); return; }
+      if (grab && !R.ghost && R.onGrab) { const it = grab; grab = null; holdAt(it, start[0], start[1]); R.onGrab(it); if (R.ghost) { R.ghost.direct = dragGhost = true; dragTo(e.clientX, e.clientY); return; } }
       R.cam.x -= dx / R.cam.z; R.cam.y -= dy / R.cam.z; clampCam();
     });
-    const up = e => { if (!ps.has(e.pointerId)) return; ps.delete(e.pointerId); if (e.type === 'pointerup' && moved < 7 && !ps.size) { if (R.ghost) { const g = R.ghost, ox = g.x, oy = g.y; moveGhost(e.clientX, e.clientY); g.pinned = true; if (e.pointerType === 'mouse' || (ox === g.x && oy === g.y)) R.onGhostTap && R.onGhostTap(); } else R.onTap && R.onTap(pick(e.clientX, e.clientY), e.clientX, e.clientY); } };
+    const up = e => { if (!ps.has(e.pointerId)) return; ps.delete(e.pointerId); grab = null; if (dragGhost && moved >= 7 && !ps.size && R.ghost && R.ghost.direct) { dragGhost = false; if (e.type === 'pointercancel') R.onDragCancel && R.onDragCancel(); else { dragTo(e.clientX, e.clientY); R.onDrop && R.onDrop(); } return; } if (e.type === 'pointerup' && moved < 7 && !ps.size) { if (R.ghost) { const g = R.ghost, ox = g.x, oy = g.y; moveGhost(e.clientX, e.clientY); g.pinned = true; if (e.pointerType === 'mouse' || (ox === g.x && oy === g.y)) R.onGhostTap && R.onGhostTap(); } else R.onTap && R.onTap(pick(e.clientX, e.clientY), e.clientX, e.clientY); } };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', e => { e.preventDefault(); R.zoom(Math.exp(-e.deltaY * .0012), e.clientX, e.clientY); }, { passive: false });
     cv.addEventListener('contextmenu', e => { e.preventDefault(); if (R.ghost) R.ghost.rot = (R.ghost.rot + 1) % 4; });

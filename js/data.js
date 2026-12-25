@@ -19,6 +19,8 @@ DH.Data = (() => {
     truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 130,  time: 45,  serv: 24, price: 28, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
     midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
   };
+  // stolen dishes can teach their recipe this many levels before it unlocks. Higher values let raids skip the levelling
+  const learnEarly = 3;
   const ingredients = {
     ghost_pepper: { name: 'Ghost Pepper' }, grave_truffle: { name: 'Grave Truffle' }, moon_salt: { name: 'Moon Salt' }
   };
@@ -41,7 +43,7 @@ DH.Data = (() => {
     counter_marble:{ name: 'Mausoleum Marble', cat: 'counter',cost: 900,  lvl: 8, charm: 4, fresh: 2.2, desc: 'Food stays fresh 120% longer.' },
     sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, desc: 'All cleaning 25% faster.' },
     coffin:        { name: 'Nap Coffin',       cat: 'appliance', cost: 260, lvl: 2, charm: 2, w: 2, h: 1, desc: 'Zombies rest 3x faster here.' },
-    fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, desc: 'All food spoils 35% slower.' },
+    fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, store: 4, desc: 'Keeps 4 stolen dishes fresh for later. All food spoils 35% slower.' },
     vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 3, desc: 'Earns $3 every 20 seconds.' },
     jukebox:       { name: 'Boo-kbox',         cat: 'appliance', cost: 750, lvl: 5, charm: 6, max: 2, desc: 'All customers wait 20% longer.' },
     arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 7, desc: 'Earns $7 every 20 seconds.' },
@@ -85,7 +87,25 @@ DH.Data = (() => {
     bruiser:   { name: 'Bruiser',    color: '#6f8f35', perk: '+35% power when raiding and guarding.' },
     embalmer:  { name: 'Embalmer',   color: '#8fd0d8', perk: 'Tires 40% slower.' },
     gutbuster: { name: 'Gutbuster',  color: '#e09a3e', perk: 'Cooks 50% faster.' },
-    star:      { name: 'Dead Star',  color: '#c083f0', perk: 'Customers served pay 30% more.' }
+    star:      { name: 'Dead Star',  color: '#c083f0', perk: 'Customers served pay 30% more.' },
+    // rare monsters, bought with Brains only. pow = raid power, hp and dmg = raid health and damage
+    skeleton:  { name: 'Skeleton',   color: '#e8e2d0', rare: true, perk: 'Never gets hungry. No stomach, no snacks.' },
+    witch:     { name: 'Witch',      color: '#7fae3f', rare: true, perk: 'Cooks twice as fast, in any job.' },
+    werewolf:  { name: 'Werewolf',   color: '#9a7b5f', rare: true, pow: 1.4, dmg: 1.5, perk: 'Moves 50% faster and hits 50% harder in raids.' },
+    pumpkin:   { name: 'Pumpkin Master', color: '#f08a2a', rare: true, perk: 'Customers served pay double.' },
+    frank:     { name: 'Stitched Giant', color: '#7f9a86', rare: true, pow: 1.5, hp: 2.5, perk: 'Has 2.5 times the health in raids.' },
+    wizard:    { name: 'Wizard',     color: '#5a78d8', rare: true, perk: 'Your food never spoils while the Wizard is home.' },
+    dracula:   { name: 'Vampire Lord', color: '#c22f4a', rare: true, pow: 1.4, dmg: 1.2, leech: .35, perk: 'Never sleeps. Every bite in a raid heals him.' }
+  };
+  // one of each per restaurant. A player earns roughly 55 Brains by level 5, 220 by level 10 and 410 by level 16
+  const monsters = {
+    skeleton: { who: 'Rattles',       lvl: 5,  brains: 60,  st: [7, 5, 6] },
+    witch:    { who: 'Hexabel',       lvl: 7,  brains: 90,  st: [6, 5, 7] },
+    werewolf: { who: 'Fenwick',       lvl: 8,  brains: 120, st: [9, 9, 6] },
+    pumpkin:  { who: 'Jack O. Grim',  lvl: 10, brains: 150, st: [8, 6, 8] },
+    frank:    { who: 'Big Stitches',  lvl: 12, brains: 180, st: [4, 11, 11] },
+    wizard:   { who: 'Moldwin',       lvl: 13, brains: 220, st: [7, 7, 10] },
+    dracula:  { who: 'Count Dracula', lvl: 16, brains: 300, st: [11, 11, 11] }
   };
   const customers = {
     local:     { name: 'Local',       lvl: 1, w: 10, cls: 'shambler', st: [3, 3, 3], pay: 1,   pat: 1,   cost: 60 },
@@ -101,8 +121,8 @@ DH.Data = (() => {
   };
   const names = ['Mortimer','Gladys','Rotley','Bess','Fester','Doris','Igor','Moldred','Stan','Wilma','Clot','Pustina','Gus','Agnes','Rigor','Hazel','Boyd','Ghoulia','Earl','Maude','Gorey','Phlegm','Lurch','Bridget','Decayla','Norm','Zelda','Hank','Coffina','Creaky','Dreadrick','Ada','Limpy','Marrow','Tibia','Skully','Barnaby','Crispin','Ooze','Petra','Mildew','Otis','Fern','Scabby Abby','Tomb','Urna','Vince','Wanda','Dug','Annie Mated'];
   const roles = {
-    auto:  { name: 'All-Rounder', icon: 'role_auto',  desc: 'Does a bit of everything, 20% slower.' },
-    cook:  { name: 'Cook',        icon: 'role_cook',  desc: 'Preps, tends stoves (cooks faster) and plates food.' },
+    auto:  { name: 'All-Rounder', icon: 'role_auto',  desc: 'Does a bit of everything, 20% slower. Leaves the stove if nobody else can serve or clean.' },
+    cook:  { name: 'Cook',        icon: 'role_cook',  desc: 'Stays at one stove until the food is done, then plates it. Cooks 40% faster.' },
     serve: { name: 'Server',      icon: 'role_serve', desc: 'Carries food to hungry customers.' },
     clean: { name: 'Cleaner',     icon: 'role_clean', desc: 'Clears plates, spills and spoiled food.' },
     guard: { name: 'Guard',       icon: 'role_guard', desc: 'Stops hunters, thieves and raging zombies.' },
@@ -172,5 +192,5 @@ DH.Data = (() => {
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, ingredients, furniture, floors, walls, windows, expansions, classes, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+  return { recipes, learnEarly, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
 })();

@@ -201,10 +201,11 @@ window.DH = window.DH || {};
   };
   function stoveDyn(fa, fb, pot, goo, bub) {
     return function (c, rot, t, st) {
-      if (!st || !st.active) return;
-      front(c, rot, .42, function () { c.save(); c.globalAlpha = .65 + .25 * Math.sin(t * 13); rr(c, -10, -20, 20, 11, 2, fa, null); c.restore(); });
-      glow(c, 0, -48, 34, fa, .25); [-15, -7, 7, 15].forEach(function (x, i) { flame(c, x, -44 + (i % 3 ? 4 : 0), .75, t + i, fa, fb); });
-      cyl(c, 0, -48, 16, 18, 15, pot, shade(pot, .3)); ell(c, 0, -63, 15, 7, goo, OUT, 1.4); line(c, [[-22, -57], [-18, -58]], OUT, 5); line(c, [[18, -58], [22, -57]], OUT, 5); bubbles(c, 0, -64, 14, t, bub, 5); steam(c, 0, -68, t);
+      if (!st || !(st.active || st.paused)) return;
+      var on = st.active; // a paused pot stays on the stove with the fire out
+      if (on) front(c, rot, .42, function () { c.save(); c.globalAlpha = .65 + .25 * Math.sin(t * 13); rr(c, -10, -20, 20, 11, 2, fa, null); c.restore(); });
+      if (on) glow(c, 0, -48, 34, fa, .25); if (on) [-15, -7, 7, 15].forEach(function (x, i) { flame(c, x, -44 + (i % 3 ? 4 : 0), .75, t + i, fa, fb); });
+      cyl(c, 0, -48, 16, 18, 15, pot, shade(pot, .3)); ell(c, 0, -63, 15, 7, goo, OUT, 1.4); line(c, [[-22, -57], [-18, -58]], OUT, 5); line(c, [[18, -58], [22, -57]], OUT, 5); if (on) { bubbles(c, 0, -64, 14, t, bub, 5); steam(c, 0, -68, t); }
     };
   }
   D.stove_rusty = stoveDyn('#ff7a1a', '#ffe25a', '#8a8398', '#b0562d', '#e08a4a');
@@ -422,7 +423,13 @@ window.DH = window.DH || {};
       var cx = H * 24, cy = -94, bw = 238, bh = 54, i, n = 24; c.translate(cx, cy); if (on) { c.save(); c.globalAlpha = .1 + .03 * Math.sin(t * 5); c.fillStyle = '#ff8c3a'; c.beginPath(); c.ellipse(0, 0, bw * .6, 58, 0, 0, TAU); c.fill(); c.restore(); }
       rr(c, -bw / 2 + 3, -bh / 2 + 4, bw, bh, 12, 'rgba(20,5,35,.5)', null); rr(c, -bw / 2, -bh / 2, bw, bh, 12, '#ff8c2b', OUT, 2.4); rr(c, -bw / 2 + 7, -bh / 2 + 7, bw - 14, bh - 14, 8, '#2b1440', OUT, 1.8);
       for (i = 0; i < n; i++) { var top = i < n / 2, f = (top ? i : i - n / 2) / (n / 2 - 1), x = (top ? 1 : -1) * (-bw / 2 + 12 + f * (bw - 24)), y = top ? -bh / 2 + 3.6 : bh / 2 - 3.6, lit = on && (i + Math.floor(t * 6)) % 3 !== 0; c.fillStyle = lit ? '#fff3a0' : '#9c4a1c'; c.beginPath(); c.arc(x, y, 2.4, 0, TAU); c.fill(); }
-      var fl = Math.sin(t * 2.1) + Math.sin(t * 5.3) + Math.sin(t * 31) * .5, dead = on && fl > -1.75; neon(c, 'DEAD', -67, 1, 31, '#5fe83a', dead, 74); neon(c, 'HUNGRY', 53, 1, 31, '#ff4f8a', on, 106); skull(c, -15, 0, .95, on ? '#fff6da' : '#8a7f96');
+      var fl = Math.sin(t * 2.1) + Math.sin(t * 5.3) + Math.sin(t * 31) * .5, dead = on && fl > -1.75, name = ((window.DH.cafeName && window.DH.cafeName()) || 'Dead Hungry').toUpperCase(), bone = on ? '#fff6da' : '#8a7f96';
+      if (name === 'DEAD HUNGRY') { neon(c, 'DEAD', -67, 1, 31, '#5fe83a', dead, 74); neon(c, 'HUNGRY', 53, 1, 31, '#ff4f8a', on, 106); skull(c, -15, 0, .95, bone); return; }
+      // any other name: split at the space nearest the middle, with the skull in the gap
+      var cut = -1, size = Math.max(21, Math.min(31, 330 / name.length)); for (i = 0; i < name.length; i++) if (name[i] === ' ' && (cut < 0 || Math.abs(i - name.length / 2) < Math.abs(cut - name.length / 2))) cut = i;
+      if (cut < 0) { neon(c, name, 0, 1, size, '#5fe83a', dead, 150); skull(c, -92, 0, .85, bone); skull(c, 92, 0, .85, bone); return; }
+      var one = name.slice(0, cut), two = name.slice(cut + 1), wa = Math.max(40, Math.min(142, 182 * one.length / (name.length - 1))), wb = 182 - wa;
+      neon(c, one, -106 + wa / 2, 1, size, '#5fe83a', dead, wa); neon(c, two, 106 - wb / 2, 1, size, '#ff4f8a', on, wb); skull(c, -106 + wa + 15, 0, .85, bone);
     });
   }
   function drawDoorPost(c, which, t) {

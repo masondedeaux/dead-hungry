@@ -19,9 +19,9 @@ DH.Raid = (() => {
       look: { shirt: '#3b2c52', shirtStyle: 'goth', hat: 'headband', hatColor: '#e8483f', hair: 'bun', hairColor: '#2b1d2e', beard: 'goatee', sleeve: 'long', glasses: null }, dishes: [['slime_sushi', 8], ['ghost_curry', 6], ['eyeball_soup', 12]],
       map: ['fSS..q.q.p', '...B....K.', '.C.CC.....', '.K......K.', '..........', '.RTL.RTl..', '..........', 'cRTL.rTL.n', 'p........p'] },
     french: { floor: 'cracked', wall: 'purple', win: 'stained', door: 5, k: 1.27, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_gas', counter: 'counter_marble', sign: '#d79bff', cook: 'Sous Snob', boss: 'Chef Snoot',
-      look: { type: 'chef', hat: 'toque', shirt: '#fbf6ea', shirtStyle: 'chef', hair: 'sidepart', hairColor: '#2b1d2e', beard: 'stache', noseStyle: 'long', sleeve: 'long', pants: '#5a2f7c' }, dishes: [['truffle_brain', 5], ['gut_spaghetti', 10], ['eyeball_soup', 14], ['embalmed_cake', 5]],
+      look: { type: 'chef', hat: 'toque', shirt: '#fbf6ea', shirtStyle: 'chef', hair: 'sidepart', hairColor: '#2b1d2e', beard: 'stache', noseStyle: 'long', sleeve: 'long', pants: '#5a2f7c' }, dishes: [['truffle_brain', 5], ['gut_spaghetti', 10], ['tombstone_steak', 4], ['embalmed_cake', 5]],
       map: ['SSfk..c.a.', '....B..K..', 'CC..CC....', '..K.......', '.......K..', '.D..D.....', 'RT..TL....', '.u..u..K..', '......RTL.', 'a..n.....a'] },
-    crab: { floor: 'slime', wall: 'rundown', win: 'gothic', door: 5, k: 1.32, table: 'table_crate', chair: 'chair_bone', stove: 'stove_cauldron', counter: 'counter_wood', sign: '#ff7a4a', cook: 'Deck Hand', boss: "Cap'n Crabby", crab: true, look: {}, dishes: [['slime_sushi', 12], ['gut_spaghetti', 12], ['bone_ribs', 9]],
+    crab: { floor: 'slime', wall: 'rundown', win: 'gothic', door: 5, k: 1.32, table: 'table_crate', chair: 'chair_bone', stove: 'stove_cauldron', counter: 'counter_wood', sign: '#ff7a4a', cook: 'Deck Hand', boss: "Cap'n Crabby", crab: true, look: {}, dishes: [['slime_sushi', 12], ['rot_roast', 6], ['bone_ribs', 9]],
       map: ['SSSf..q.q.b', '.....B..K..', '.C.C.C.....', '...K...K...', '...........', '.RTL.RTl...', '...........', '.RTL.rTL.K.', '..K........', 'b.y....w..b'] },
     gold: { floor: 'marble', wall: 'gold', win: 'golden', door: 5, k: 1.31, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_marble', sign: '#ffd84a', cook: 'Star Chef', boss: 'Auguste Goldfork',
       look: { type: 'celeb', shirt: '#ffc93c', shirtStyle: 'sequin', glasses: 'sun', hat: 'toque', hair: 'quiff', hairColor: '#f5d67a', beard: 'goatee', pants: '#5a2f7c', sleeve: 'long' }, dishes: [['tombstone_steak', 10], ['truffle_brain', 8], ['midnight_feast', 6], ['embalmed_cake', 8]],
@@ -53,8 +53,8 @@ DH.Raid = (() => {
     const cooks = S.foes.filter(f => !f.boss), units = cooks.length + .3;
     S.foes.forEach((f, i) => { const u = f.boss ? .34 : .66 * (f.chef ? 1.3 : 1) / units; Object.assign(f, { max: power * HP * u, dps: power * (f.boss ? .32 : .68 * (f.chef ? 1.3 : 1) / units), rate: f.boss ? 1.3 : 1, spd: f.boss ? cfg.bossSpd || 1.35 : 1.55, id: i, cd: rnd(0, .5), at: rnd(0, 5), anim: f.boss ? 'idle' : 'cook', hits: 0 }); f.hp = f.max; });
     opt.team.forEach((m, i) => {
-      const br = m.cls === 'bruiser' ? 1.35 : 1, max = (m.en * 2 + m.str + m.spd) * HP;
-      S.zs.push({ k: 'z', id: m.id, name: m.name, look: m.look, cls: m.cls, max, hp: Math.max(1, max * clamp(m.e, 5, 100) / 100), dps: (m.str * 3 + m.spd) * br, rate: .85, spd: 1.35 + Math.min(10, m.spd) * .11 + (m.cls === 'runner' ? .3 : 0), x: W + 2 + (i % 2) * .8, y: clamp(DY + .5 + (i % 2 ? -1 : 1) * (.6 + i * .45), .4, H - .4), dir: 2, delay: i * .55, cd: 0, at: i, anim: 'idle', munch: 0, order: null, auto: null, think: 0 });
+      const cl = DH.Data.classes[m.cls] || {}, br = m.cls === 'bruiser' ? 1.35 : cl.dmg || 1, max = (m.en * 2 + m.str + m.spd) * HP * (cl.hp || 1);
+      S.zs.push({ k: 'z', id: m.id, name: m.name, look: m.look, cls: m.cls, max, hp: Math.max(1, max * clamp(m.e, 5, 100) / 100), dps: (m.str * 3 + m.spd) * br, rate: .85, spd: 1.35 + Math.min(10, m.spd) * .11 + (m.cls === 'runner' ? .3 : m.cls === 'werewolf' ? .6 : 0), leech: cl.leech || 0, x: W + 2 + (i % 2) * .8, y: clamp(DY + .5 + (i % 2 ? -1 : 1) * (.6 + i * .45), .4, H - .4), dir: 2, delay: i * .55, cd: 0, at: i, anim: 'idle', munch: 0, order: null, auto: null, think: 0 });
     });
 
     /* path finding: breadth first from the goal back to the walker, returns the next point to walk to */
@@ -88,7 +88,7 @@ DH.Raid = (() => {
     const heal = (z, k) => { const v = Math.min(z.max - z.hp, z.max * k); z.hp += v; S.ev('heal', z, Math.round(k * 100)); };
     function hit(a, t, mul = 1) {
       const d = a.dps * a.rate * mul * rnd(.7, 1.3); t.hurt = .22;
-      if (t.k === 'cust') { t.hp -= 1; S.ev('bite', t); } else { t.hp -= d; t.awake = true; S.ev('hit', t, Math.max(1, Math.round(d))); }
+      if (t.k === 'cust') { t.hp -= 1; S.ev('bite', t); } else { t.hp -= d; t.awake = true; if (a.leech) a.hp = Math.min(a.max, a.hp + d * a.leech); S.ev('hit', t, Math.max(1, Math.round(d))); }
       if (t.hp > 0) return; t.hp = 0;
       if (t.k === 'z') { t.ko = true; t.order = null; t.anim = 'sleep'; S.ev('ko', t); return; }
       t.dead = true; t.fade = 0; if (t.boss) { S.won = true; S.wonT = 1.3; } // nothing can take the win away now

@@ -23,8 +23,8 @@ DH.Game = (() => {
     const S = {
       v: 1, cash: 500, brains: 5, xp: 0, level: 1, rep: 22, exp: 0, floor: 'cracked', wall: 'rundown', owned: { cracked: 1, rundown: 1 },
       items: [it('stove_rusty', 1, 0, 1), it('counter_wood', 3, 0, 1), it('table_crate', 2, 3, 0), it('chair_crate', 1, 3, 0), it('table_crate', 3, 5, 0), it('chair_crate', 2, 5, 0), it('plant_dead', 0, 6, 0)],
-      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2,
-      set: { sfx: true, music: true, speed: 1 }, time: 0, last: Date.now(), seen: {}
+      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0,
+      set: { sfx: true, music: true, speed: 1, goals: true, pops: true }, time: 0, last: Date.now(), seen: {}
     };
     const look = DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook('local', Math.random) : { type: 'local' };
     S.staff.push(mkStaff('Mortimer', 'shambler', look, [4, 3, 4]));
@@ -38,6 +38,8 @@ DH.Game = (() => {
      Never rename SAVE or slotKey: players would lose their games.
      New fields: add them to fresh(); older saves pick up the default in upgrade().
      Changed or renamed fields: add MIGRATE[n] turning version n into n + 1 and raise VERSION. */
+  G.cleanName = n => String(n || '').replace(/[^\p{L}\p{N} '!.,-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Dead Hungry';
+  G.rename = n => { G.S.name = G.cleanName(n); sfx('unlock'); G.save(); return G.S.name; };
   const VERSION = 1, MIGRATE = {};
   const parse = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && o.v >= 1 && Array.isArray(o.items) && Array.isArray(o.staff) ? o : null; } catch (e) { return null; } };
   // level curve before saves had `pace`: keeps the level and how full its bar was
@@ -50,12 +52,14 @@ DH.Game = (() => {
     fill(o, fresh());
     o.exp = clamp(o.exp, 0, D.expansions.length - 1); o.level = Math.max(1, o.level);
     if (!D.floors[o.floor]) o.floor = 'cracked'; if (!D.walls[o.wall]) o.wall = 'rundown'; if (!D.windows[o.window]) o.window = 'boarded';
-    o.items = o.items.filter(i => D.furniture[i.type]);
+    ['loot', 'fridge'].forEach(k => { o[k] = (Array.isArray(o[k]) ? o[k] : []).filter(d => d && D.recipes[d.r] && d.n > 0); });
+    o.items = o.items.filter(i => D.furniture[i.type]); o.name = G.cleanName(o.name);
+    o.crypt = (Array.isArray(o.crypt) ? o.crypt : []).filter(z => z && D.monsters[z.cls]);
     o.items.forEach(i => { if (i.cook && !D.recipes[i.cook.r]) i.cook = null; if (i.dish) { if (!D.recipes[i.dish.r]) i.dish = null; else i.dish.res = 0; } });
-    o.staff.forEach(z => { if (!D.classes[z.cls]) z.cls = 'shambler'; if (!D.roles[z.role]) z.role = 'auto'; ['spd', 'str', 'en'].forEach(k => { z[k] = Number(z[k]) || 3; }); ['up', 'away', 'hunger'].forEach(k => { z[k] = Number(z[k]) || 0; }); if (!(z.e >= 0)) z.e = 100; });
+    [...o.staff, ...o.crypt].forEach(z => { if (!D.classes[z.cls]) z.cls = 'shambler'; if (!D.roles[z.role]) z.role = 'auto'; ['spd', 'str', 'en'].forEach(k => { z[k] = Number(z[k]) || 3; }); ['up', 'away', 'hunger'].forEach(k => { z[k] = Number(z[k]) || 0; }); if (!(z.e >= 0)) z.e = 100; });
     return o;
   }
-  G.slots = () => Array.from({ length: G.SLOTS }, (_, i) => { const o = readSlot(i + 1); return { n: i + 1, used: !!o, level: o ? Number(o.level) || 1 : 0, cash: o ? Number(o.cash) || 0 : 0, staff: o && o.staff ? o.staff.length : 0, last: o ? Number(o.last) || 0 : 0 }; });
+  G.slots = () => Array.from({ length: G.SLOTS }, (_, i) => { const o = readSlot(i + 1); return { n: i + 1, used: !!o, name: o ? G.cleanName(o.name) : '', level: o ? Number(o.level) || 1 : 0, cash: o ? Number(o.cash) || 0 : 0, staff: o && o.staff ? o.staff.length : 0, last: o ? Number(o.last) || 0 : 0 }; });
   G.deleteSlot = n => { try { localStorage.removeItem(slotKey(n)); localStorage.removeItem(slotKey(n) + '.bak'); } catch (e) { /* storage may be blocked */ } };
   // true when the save was really written. Failures are reported once, or every time when loud
   G.save = loud => {
@@ -130,7 +134,7 @@ DH.Game = (() => {
       S.xp -= D.xpNeed(S.level); S.level++;
       const cash = 60 + S.level * 45; S.cash += cash; S.brains += 2;
       const un = [];
-      Object.entries(D.recipes).forEach(([k, r]) => r.lvl === S.level && un.push({ icon: k, name: r.name }));
+      Object.entries(D.recipes).forEach(([k, r]) => r.lvl === S.level && !S.learned[k] && un.push({ icon: k, name: r.name }));
       Object.entries(D.furniture).forEach(([k, f]) => f.lvl === S.level && un.push({ furn: k, name: f.name }));
       Object.entries(D.customers).forEach(([k, c]) => c.lvl === S.level && un.push({ look: k, name: c.name + 's' }));
       D.rivals.forEach(r => r.lvl === S.level && un.push({ building: r.id, name: r.name }));
@@ -200,7 +204,7 @@ DH.Game = (() => {
 
   /* ---------- food ---------- */
   const freshMul = () => 1 + Math.min(3, countType('fridge')) * .35;
-  G.known = r => G.S.level >= D.recipes[r].lvl;
+  G.known = r => G.S.level >= D.recipes[r].lvl || !!G.S.learned[r];
   G.cookInfo = (stove, r) => {
     const d = def(stove), R = D.recipes[r];
     return { time: R.time / d.speed / (1 + perk('knives') * .1), serv: Math.round(R.serv * (1 + (d.bonus || 0) + perk('portions') * .1)) };
@@ -268,7 +272,7 @@ DH.Game = (() => {
   G.scare = a => { if (a.state === 'flee' || a.state === 'infect') return; leaveSeat(a, a.state === 'eat'); if (a.claim) a.claim = null; a.mood = 'scared'; goHome(a, 'flee', 4.2); fxText(a.x, a.y, 95, 'EEEK!', '#ff8f6a'); };
   function pay(a) {
     const c = D.customers[a.type], t = G.seatTable(a.seat), hit = a.crave && a.crave === a.ate;
-    const star = a.starServed ? 1.3 : 1;
+    const star = a.starServed || 1;
     const amt = Math.max(1, Math.round(G.price(a.ate) * c.pay * (1 + ((t && def(t).tip) || 0)) * (hit ? 1.5 : 1) * (.95 + G.S.rep / 250) * star * (a.pat > .6 ? 1.1 : 1)));
     G.addCash(amt, a.x, a.y); G.addXP(2 + Math.floor(D.recipes[a.ate].lvl / 2) + (hit ? 1 : 0)); bump('served'); if (hit) bump('cravings');
     addRep((hit ? 1.1 : .55) * (c.repx || 1)); sfx('cash'); emit('served', amt);
@@ -328,16 +332,27 @@ DH.Game = (() => {
 
   /* ---------- staff ---------- */
   const inHouse = z => z.away <= 0;
-  G.power = z => (z.str * 2 + z.spd + z.en) * (z.cls === 'bruiser' ? 1.35 : 1) * (.45 + .55 * z.e / 100);
+  G.power = z => (z.str * 2 + z.spd + z.en) * (z.cls === 'bruiser' ? 1.35 : D.classes[z.cls].pow || 1) * (.45 + .55 * z.e / 100);
   G.trainCost = z => Math.round(50 * Math.pow(1.38, z.up));
   G.train = (z, k) => { if (z[k] >= 20) return toast('Already at the maximum!', 'muscle'); if (!G.spend(G.trainCost(z))) return false; z[k]++; z.up++; bump('trained'); sfx('upgrade'); if (inHouse(z)) { puff(z.x, z.y, 40, '#ffe27a', 10); fxText(z.x, z.y, 100, 'Stronger!', '#ffe27a'); } G.addXP(4); return true; };
   G.setRole = (z, r) => { endTask(z, true); z.role = r; z.resting = r === 'rest'; bump('assigned'); sfx('click'); emit('assigned', z); };
   G.feedCost = z => 8 + G.S.level * 3;
-  G.feed = z => { if (z.hunger < 5) return toast(z.name + ' is not hungry.', 'drumstick'); if (!G.spend(G.feedCost(z))) return false; z.hunger = 0; if (z.rage) calm(z); sfx('eat'); if (inHouse(z)) fxText(z.x, z.y, 95, 'Yum!', '#ffd27a', 'drumstick'); return true; };
-  G.fire = z => { endTask(z, true); G.S.staff = G.S.staff.filter(o => o !== z); puff(z.x, z.y, 40, '#b9a0d0', 16); const r = 20 + z.up * 25; G.S.cash += r; toast(z.name + ' returned to the grave. +$' + r, 'skull'); };
+  G.feed = z => { if (z.hunger < 5 || z.cls === 'skeleton') return toast(z.name + ' is not hungry.', 'drumstick'); if (!G.spend(G.feedCost(z))) return false; z.hunger = 0; if (z.rage) calm(z); sfx('eat'); if (inHouse(z)) fxText(z.x, z.y, 95, 'Yum!', '#ffd27a', 'drumstick'); return true; };
+  /* rare monsters: one of each, for Brains. Sent home they wait in the crypt and come back free, exactly as they left */
+  G.monster = k => G.S.staff.find(z => z.cls === k) || G.S.crypt.find(z => z.cls === k);
+  G.summon = k => {
+    const m = D.monsters[k], S = G.S, i = S.crypt.findIndex(z => z.cls === k); if (S.staff.some(z => z.cls === k)) return false;
+    if (i < 0 && S.level < m.lvl) { sfx('error'); toast('Unlocks at level ' + m.lvl, 'lock', 'bad'); return false; }
+    if (G.staffCount() >= G.staffCap()) { sfx('error'); toast('No room for more zombies. Expand or buy Staff Bunks.', 'staff', 'bad'); return false; }
+    if (i < 0 && !G.spend(m.brains, 'brains')) return false;
+    const at = { x: W() - 1.5, y: DOOR + .5, dir: 1 }, z = i < 0 ? mkStaff(m.who, k, DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook(k, Math.random) : { type: k }, m.st, at) : Object.assign(S.crypt.splice(i, 1)[0], at, { anim: 'idle', at: 0, task: null, path: null });
+    S.staff.push(z); if (inHouse(z)) puff(z.x, z.y, 50, D.classes[k].color, 26); G.shake = .4; sfx('zombie'); toast('<b>' + z.name + '</b> has risen! ' + D.classes[k].perk, 'bite', 'gold'); G.save(); return true;
+  };
+  G.sendHome = z => { endTask(z, true); if (z.inBed || z.spot) wake(z); const r = {}; KEEP.forEach(k => r[k] = z[k]); r.resting = false; G.S.staff = G.S.staff.filter(o => o !== z); G.S.crypt.push(r); if (inHouse(z)) puff(z.x, z.y, 40, '#b9a0d0', 16); sfx('whoosh'); toast(z.name + ' went back to the crypt.', 'skull'); G.save(); };
+  G.fire = z => { if (D.monsters[z.cls]) return G.sendHome(z); endTask(z, true); G.S.staff = G.S.staff.filter(o => o !== z); puff(z.x, z.y, 40, '#b9a0d0', 16); const r = 20 + z.up * 25; G.S.cash += r; toast(z.name + ' returned to the grave. +$' + r, 'skull'); };
   function calm(z) { z.rage = false; z.hunger = Math.min(z.hunger, 45); z.path = null; z.task = null; fxText(z.x, z.y, 95, 'Phew...', '#b9ff8a'); }
   const slow = z => (z.role === 'auto' ? .8 : 1) * (z.e < 20 ? .65 : 1);
-  G.walkSpeed = z => (1.35 + z.spd * .16) * (z.cls === 'runner' ? 1.25 : 1) * slow(z);
+  G.walkSpeed = z => (1.35 + z.spd * .16) * (z.cls === 'runner' ? 1.25 : z.cls === 'werewolf' ? 1.5 : 1) * slow(z);
   const work = (z, s) => s / ((.75 + z.spd * .07) * slow(z));
   function endTask(z, abort) { const t = z.task; z.task = null; z.path = null; z.carry = null; if (abort && t && t.abort) t.abort(); }
   function setTask(z, name, steps, valid, abort) { z.task = { name, steps, i: 0, valid, abort, start: true }; }
@@ -360,6 +375,17 @@ DH.Game = (() => {
   }
   /* task makers: each returns true when it found something to do */
   const near = (z, l) => l.sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0];
+  const cookRate = z => (z.cls === 'witch' ? 2 : 1) * (z.role === 'cook' ? 1 + (z.cls === 'gutbuster' ? .8 : .4) * slow(z) : z.cls === 'gutbuster' ? 1.5 : 1);
+  const plated = () => items('counter').some(c => c.dish && !c.dish.bad && c.dish.n - (c.dish.res || 0) > 0);
+  // a Cook leaves a pot only when worn out or starving. An All-Rounder also leaves when too few others can serve or clean
+  function mustLeave(z) {
+    if (z.e <= 6 || (z.hunger > 80 && plated())) return true; if (z.role === 'cook') return false;
+    const free = role => G.S.staff.filter(o => o !== z && inHouse(o) && !o.rage && !o.resting && (o.role === 'auto' || o.role === role) && !(o.task && o.task.pot)).length;
+    return (plated() && G.customers.filter(c => c.state === 'wait' && !c.claim).length > 2 * free('serve')) || items('chair').filter(c => c.dirty && !c.claim).length > 2 * free('clean');
+  }
+  // the zombie standing at this stove right now. Food only cooks while there is one
+  G.cookAt = s => G.S.staff.find(z => { const t = z.task; return t && t.pot === s && t.steps[t.i] && t.steps[t.i].tend; });
+  G.canCook = () => G.S.staff.some(z => ['auto', 'cook'].includes(z.role));
   const tasks = {
     serve(z) {
       const dishes = items('counter').filter(c => c.dish && c.dish.n - (c.dish.res || 0) > 0 && !c.dish.bad); if (!dishes.length) return false;
@@ -370,23 +396,21 @@ DH.Game = (() => {
         () => w.state === 'wait' && w.claim === z.id && w.seat, () => { if (w.claim === z.id) w.claim = null; if (!took) dish.res = Math.max(0, (dish.res || 0) - 1); else if (ct.dish === dish) dish.n++; else if (!ct.dish) { dish.n = 1; dish.res = 0; ct.dish = dish; } });
       return true;
     },
-    prep(z) {
-      const s = near(z, items('stove').filter(i => i.cook && i.cook.phase === 'prep' && !i.claim)); if (!s) return false; const c = s.cook; s.claim = z.id;
-      setTask(z, 'cook', [{ go: s }, { work: work(z, 2.2) / (z.cls === 'gutbuster' ? 1.5 : 1), anim: 'cook' }, { run() { G.beginStove(s); delete s.claim; } }], () => s.cook === c && c.phase === 'prep', () => { if (s.claim === z.id) delete s.claim; }); return true;
-    },
     plate(z) {
       const s = near(z, items('stove').filter(i => i.cook && i.cook.phase === 'ready' && !i.claim && G.findCounter(i.cook.r))); if (!s) return false; const c = s.cook; s.claim = z.id;
       setTask(z, 'cook', [{ go: s }, { work: work(z, .7), anim: 'cook' }, { run() { delete s.claim; return G.plate(s); } }], () => s.cook === c && c.phase === 'ready', () => { if (s.claim === z.id) delete s.claim; }); return true;
     },
-    tend(z) {
-      const s = near(z, items('stove').filter(i => i.cook && i.cook.phase === 'cook' && !i.claim)); if (!s) return false; const c = s.cook; s.claim = z.id;
-      setTask(z, 'cook', [{ go: s }, { work: 9999, anim: 'cook', tick(dt) { c.t += dt * (z.cls === 'gutbuster' ? .8 : .4) * slow(z); }, until: () => c.phase !== 'cook' || items('stove').some(i => i.cook && i.cook.phase === 'prep' && !i.claim) }], () => s.cook === c, () => { if (s.claim === z.id) delete s.claim; });
-      const t = z.task; t.steps.push({ run() { delete s.claim; } }); return true;
+    // one zombie per pot, from prep until it is done. When furniture moves (G.rev) they let go and walk back to it. Pots that are already cooking come first
+    cook(z) {
+      const l = items('stove').filter(i => i.cook && ['prep', 'cook'].includes(i.cook.phase) && !i.claim), on = l.filter(i => i.cook.phase === 'cook'), s = near(z, on.length ? on : l); if (!s) return false; const c = s.cook; s.claim = z.id;
+      setTask(z, 'cook', [{ go: s }, { work: work(z, 2.2) / (z.cls === 'gutbuster' ? 1.5 : 1), anim: 'cook', until: () => c.phase === 'cook' }, { run() { G.beginStove(s); } },
+        { work: 9999, anim: 'cook', tend: true, tick(dt) { c.t += dt * cookRate(z); }, until: () => c.t >= c.dur || z.task.rev !== G.rev || mustLeave(z) }, { run() { delete s.claim; } }], () => s.cook === c && ['prep', 'cook'].includes(c.phase) && G.S.items.includes(s), () => { if (s.claim === z.id) delete s.claim; });
+      z.task.pot = s; return true;
     },
     clean(z) {
       const l = [...items('chair').filter(c => c.dirty && !c.claim), ...G.S.messes.filter(m => !m.claim), ...G.S.items.filter(i => !i.claim && ((i.cook && i.cook.phase === 'spoiled') || (i.dish && i.dish.bad)))]; const o = near(z, l); if (!o) return false; o.claim = z.id;
-      const mess = o.k !== undefined && !o.type, dur = work(z, 1.5) / (1 + Math.min(3, countType('sink')) * .25) / (.85 + z.str * .04);
-      setTask(z, 'clean', [mess ? { tile: [o.x, o.y] } : { go: o }, { work: dur, anim: mess ? 'mop' : 'clean' }, { run() { cleanUp(o, z.x, z.y); } }], () => mess ? G.S.messes.includes(o) : G.S.items.includes(o), () => { if (o.claim === z.id) delete o.claim; }); return true;
+      const mess = o.k !== undefined && !o.type, was = [o.cook, o.dish, o.dirty], dur = work(z, 1.5) / (1 + Math.min(3, countType('sink')) * .25) / (.85 + z.str * .04);
+      setTask(z, 'clean', [mess ? { tile: [o.x, o.y] } : { go: o }, { work: dur, anim: mess ? 'mop' : 'clean' }, { run() { cleanUp(o, z.x, z.y); } }], () => mess ? G.S.messes.includes(o) : G.S.items.includes(o) && o.cook === was[0] && o.dish === was[1] && o.dirty === was[2], () => { if (o.claim === z.id) delete o.claim; }); return true; // stop if someone else cleared it, or new food would be thrown away
     },
     eat(z) {
       const c = near(z, items('counter').filter(i => i.dish && !i.dish.bad && i.dish.n - (i.dish.res || 0) > 0)); if (!c) return false; const dish = c.dish;
@@ -396,14 +420,14 @@ DH.Game = (() => {
       const th = [...G.hunters.filter(h => h.state !== 'out'), ...G.S.staff.filter(o => o.rage && inHouse(o)), ...G.customers.filter(c => c.state === 'dash' && c.x < W())]; if (!th.length) return false; const o = near(z, th); z.foe = o; return true;
     }
   };
-  const order = { auto: ['serve', 'plate', 'prep', 'clean'], cook: ['plate', 'prep', 'tend'], serve: ['serve'], clean: ['clean'], guard: ['guard'] };
+  const order = { auto: ['serve', 'plate', 'clean', 'cook'], cook: ['plate', 'cook'], serve: ['serve'], clean: ['clean'], guard: ['guard'] };
   function cleanUp(o, x, y) {
     if (o.k !== undefined && !o.type) G.S.messes = G.S.messes.filter(m => m !== o); else if (o.dirty) o.dirty = false; else return tossDish(o);
     delete o.claim; bump('cleaned'); G.addXP(1, x, y); sfx('clean'); puff(x, y, 20, '#d8f6ff', 5); emit('cleaned');
   }
   G.tapClean = o => { const c = o.type ? G.center(o) : [o.x + .5, o.y + .5]; cleanUp(o, c[0], c[1]); };
   function deliver(z, c, r) {
-    c.state = 'eat'; c.ate = r; c.eat = rnd(5.5, 8.5); c.claim = null; c.seat.food = r; z.carry = null; c.starServed = z.cls === 'star'; sfx('plate');
+    c.state = 'eat'; c.ate = r; c.eat = rnd(5.5, 8.5); c.claim = null; c.seat.food = r; z.carry = null; c.starServed = z.cls === 'star' ? 1.3 : z.cls === 'pumpkin' ? 2 : 0; sfx('plate');
     if (c.crave === r) { fxText(c.x, c.y, 100, 'My favourite!', '#ff9ad0', 'heart'); sfx('happy'); }
   }
   function napSpot(z) { // first free place in the line outside, two rows if the staff is large
@@ -421,12 +445,13 @@ DH.Game = (() => {
   G.wake = z => { if (z.role === 'rest') z.role = 'auto'; endTask(z, true); wake(z); };
   G.napNow = z => { endTask(z, true); z.resting = true; };
   function updStaff(z, dt) {
-    z.at += dt;
+    z.at += dt; if (z.cls === 'skeleton') z.hunger = 0;
     if (z.away > 0) { z.away -= dt; if (z.away <= 0) { z.x = W() + .5; z.y = DOOR + .5; z.task = null; toast(z.name + ' is back from the raid!', 'staff'); setTask(z, 'return', [{ tile: [W() - 1, DOOR] }, { tile: [W() - 2, DOOR] }]); } return; }
     const resting = z.task && z.task.name === 'rest' && (z.anim === 'sleep' || z.anim === 'doze');
-    z.hunger = Math.min(100, z.hunger + dt * (resting ? .1 : .2));
+    z.hunger = z.cls === 'skeleton' ? 0 : Math.min(100, z.hunger + dt * (resting ? .1 : .2));
     if (resting) z.e = Math.min(100, z.e + dt * (z.inBed ? 5.4 : 1.8));
     else z.e = Math.max(0, z.e - dt * (z.task ? .42 : .1) / (.55 + z.en * .11) * (z.cls === 'embalmer' ? .6 : 1));
+    if (z.cls === 'dracula') z.e = 100;
     if (z.rage) return rage(z, dt);
     if (z.hunger >= 100) { endTask(z, true); wake(z); z.rage = true; z.rageT = 22; z.scared = 0; sfx('zombie'); G.shake = .5; toast(z.name + ' is STARVING and lost control! Tap to feed!', 'warning', 'bad'); emit('rage', z); return; }
     if (z.foe) return fight(z, dt);
@@ -475,7 +500,7 @@ DH.Game = (() => {
   }
 
   /* ---------- building ---------- */
-  G.rev = 0; const changed = () => { G.gridDirty = true; G.rev++; G.bgDirty = true; };
+  G.rev = 0; const changed = () => { G.gridDirty = true; G.rev++; }; // the background only needs a redraw for expand and setStyle
   G.canPlace = (type, x, y, rot, ignore) => {
     const d = D.furniture[type], [w, h] = foot(type, rot);
     for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) if (!inRoom(x + a, y + b)) return 'Out of bounds';
@@ -496,14 +521,18 @@ DH.Game = (() => {
   G.priceOf = t => { const d = D.furniture[t]; return d.brains ? { n: d.brains, cur: 'brains' } : { n: d.cost, cur: 'cash' }; };
   G.buy = (type, x, y, rot) => {
     const why = G.canPlace(type, x, y, rot); if (why) { sfx('error'); toast(why, 'warning', 'bad'); return null; }
-    if (G.S.inv[type]) { G.S.inv[type]--; } else { const p = G.priceOf(type); if (!G.spend(p.n, p.cur)) return null; }
-    const i = { id: uid++, type, x, y, rot }; G.S.items.push(i); changed(); unstick(); const [cx, cy] = G.center(i); puff(cx, cy, 10, '#e8d9b0', 10); sfx('place'); G.addXP(3, cx, cy); emit('placed', i); return i;
+    const free = G.S.inv[type] > 0; if (free) G.S.inv[type]--; else { const p = G.priceOf(type); if (!G.spend(p.n, p.cur)) return null; }
+    const i = { id: uid++, type, x, y, rot }; G.S.items.push(i); changed(); unstick(); const [cx, cy] = G.center(i); puff(cx, cy, 10, '#e8d9b0', 10); sfx('place'); if (!free) G.addXP(3, cx, cy); emit('placed', i); return i;
   };
   const evict = i => { G.customers.forEach(c => { if (c.seat && (c.seat === i || G.seatTable(c.seat) === i) && c.state !== 'infect') { leaveSeat(c); c.claim = null; goHome(c); } }); G.S.staff.forEach(z => { if (z.bed === i.id) G.wake(z); }); };
   G.move = (i, x, y, rot) => { const why = G.canPlace(i.type, x, y, rot, i); if (why) { sfx('error'); toast(why, 'warning', 'bad'); return false; } if (i.x !== x || i.y !== y || i.rot !== rot) evict(i); i.x = x; i.y = y; i.rot = rot; changed(); unstick(); sfx('place'); return true; };
   G.sellValue = i => def(i).brains ? def(i).brains * 60 : Math.round(def(i).cost * .5);
-  G.sell = i => { if (['stove', 'counter'].includes(def(i).cat) && items(def(i).cat).length <= 1) { sfx('error'); toast('You need at least one of those!', 'warning', 'bad'); return false; } evict(i); G.S.items = G.S.items.filter(o => o !== i); const v = G.sellValue(i), [x, y] = G.center(i); G.S.cash += v; fxText(x, y, 40, '+$' + v, '#c8ff6a'); puff(x, y, 15, '#cbb8a0', 10); changed(); sfx('coin'); return true; };
-  G.expand = () => { const n = D.expansions[G.S.exp + 1]; if (!n) return; if (G.S.level < n.lvl) { sfx('error'); return toast('Unlocks at level ' + n.lvl, 'lock', 'bad'); } if (!G.spend(n.cost)) return; const ow = W(), oh = H(); G.S.exp++; [...G.customers, ...G.hunters, ...G.walkers].forEach(a => { if (a.x >= ow) { a.x += W() - ow; } if (a.path) a.path = a.path.map(([x, y]) => x >= ow ? [x + W() - ow, y] : [x, y]); }); changed(); G.S.staff.forEach(z => { if (z.spot || z.y >= oh) { endTask(z, true); z.x = W() - .5; z.y = DOOR + .5; z.resting = z.e < 60; } }); G.customers.forEach(c => { if (c.state === 'enter') { rebuild(); const p = path(c.x, c.y, adj(c.seat)); if (p) { p.push([c.seat.x, c.seat.y]); c.path = p; } } else if (['leave', 'flee', 'dash'].includes(c.state)) goHome(c, c.state, c.sp); }); sfx('unlock'); G.addXP(25); emit('expanded'); return true; };
+  const removable = i => { if (['stove', 'counter'].includes(def(i).cat) && items(def(i).cat).length <= 1) { sfx('error'); toast('You need at least one of those!', 'warning', 'bad'); return false; } if (def(i).store && G.S.fridge.length > G.fridgeSpace() - def(i).store) { sfx('error'); toast('There is food in there! Serve or learn it first.', 'fridge', 'bad'); return false; } return true; };
+  // put furniture away for later instead of selling it. Food on it has to go first, so nothing paid for disappears
+  G.stow = i => { if (!G.S.items.includes(i) || !removable(i)) return false; if (i.cook || i.dish) { sfx('error'); toast('There is food on it! Finish or clear that first.', 'warning', 'bad'); return false; } evict(i); G.S.items = G.S.items.filter(o => o !== i); G.S.inv[i.type] = (G.S.inv[i.type] || 0) + 1; const [x, y] = G.center(i); puff(x, y, 15, '#cbb8a0', 10); changed(); sfx('place'); G.save(); return true; };
+  G.sellStored = t => { if (!(G.S.inv[t] > 0)) return false; G.S.inv[t]--; const v = G.sellValue({ type: t }); G.S.cash += v; sfx('coin'); toast(D.furniture[t].name + ' sold for $' + v, 'cash'); G.save(); return true; };
+  G.sell = i => { if (!G.S.items.includes(i) || !removable(i)) return false; evict(i); G.S.items = G.S.items.filter(o => o !== i); const v = G.sellValue(i), [x, y] = G.center(i); G.S.cash += v; fxText(x, y, 40, '+$' + v, '#c8ff6a'); puff(x, y, 15, '#cbb8a0', 10); changed(); sfx('coin'); return true; };
+  G.expand = () => { const n = D.expansions[G.S.exp + 1]; if (!n) return; if (G.S.level < n.lvl) { sfx('error'); return toast('Unlocks at level ' + n.lvl, 'lock', 'bad'); } if (!G.spend(n.cost)) return; const ow = W(), oh = H(); G.S.exp++; [...G.customers, ...G.hunters, ...G.walkers].forEach(a => { if (a.x >= ow) { a.x += W() - ow; } if (a.path) a.path = a.path.map(([x, y]) => x >= ow ? [x + W() - ow, y] : [x, y]); }); changed(); G.bgDirty = true; G.S.staff.forEach(z => { if (z.spot || z.y >= oh) { endTask(z, true); z.x = W() - .5; z.y = DOOR + .5; z.resting = z.e < 60; } }); G.customers.forEach(c => { if (c.state === 'enter') { rebuild(); const p = path(c.x, c.y, adj(c.seat)); if (p) { p.push([c.seat.x, c.seat.y]); c.path = p; } } else if (['leave', 'flee', 'dash'].includes(c.state)) goHome(c, c.state, c.sp); }); sfx('unlock'); G.addXP(25); emit('expanded'); return true; };
   G.setStyle = (kind, id) => { const t = D[kind + 's'][id]; if (!G.S.owned[id]) { if (!G.spend(t.cost)) return false; G.S.owned[id] = 1; sfx('unlock'); } G.S[kind] = id; G.bgDirty = true; sfx('place'); return true; };
   G.perkCost = k => Math.round(D.perks[k].cost * Math.pow(D.perks[k].mult, perk(k)));
   G.buyPerk = k => { if (perk(k) >= D.perks[k].max || !G.spend(G.perkCost(k))) return false; G.S.perks[k] = perk(k) + 1; sfx('upgrade'); return true; };
@@ -534,11 +563,10 @@ DH.Game = (() => {
       else if (win && Math.random() < .25) { z.str = Math.min(20, z.str + 1); res.loot.push({ icon: 'muscle', name: z.name + ' got stronger!' }); }
     });
     let cash = Math.round(out.cash || 0); st.cd = r.cd * (win ? 1 : .5);
-    // stolen food goes on free counters at home, the rest is sold on the way back
+    // stolen food waits in S.loot (saved) until the player serves or learns each dish
     (out.stolen || []).forEach(d => {
-      if (!D.recipes[d.r]) return; const ct = G.findCounter(d.r), max = 260 * (ct ? def(ct).fresh || 1 : 1) * freshMul();
-      if (!ct) { const c = Math.round(d.n * D.recipes[d.r].price * .4); cash += c; res.loot.push({ icon: d.r, name: 'No free counter, sold for $' + c }); return; }
-      if (ct.dish) ct.dish.n += d.n; else ct.dish = { r: d.r, n: d.n, t: max, max }; res.loot.push({ icon: d.r, name: d.n + 'x ' + D.recipes[d.r].name });
+      if (!D.recipes[d.r] || !(d.n > 0)) return; const had = S.loot.find(l => l.r === d.r);
+      if (had) had.n += d.n; else S.loot.push({ r: d.r, n: d.n });
     });
     if (win) {
       st.wins++; bump('raidsWon'); cash += Math.round(rnd(r.cash[0], r.cash[1])); res.xp = r.xp;
@@ -549,6 +577,29 @@ DH.Game = (() => {
     if (cash) { S.cash += cash; bump('earned', cash); res.loot.unshift({ icon: 'cash', name: '$' + cash }); }
     G.save(); return res;
   };
+  /* stolen dishes: serve the portions, give them up to learn the recipe for good, or keep them in a fridge and decide later.
+     `from` is the list the dish is in: 'loot' (just stolen) or 'fridge' */
+  G.learnLevel = r => Math.max(1, D.recipes[r].lvl - D.learnEarly);
+  G.canLearn = r => !G.known(r) && G.S.level >= G.learnLevel(r);
+  G.lootPrice = d => Math.round(d.n * D.recipes[d.r].price * .4); // when no counter is free
+  const takeLoot = (r, from = 'loot') => { const l = G.S[from], i = l.findIndex(d => d.r === r); return i < 0 ? null : l.splice(i, 1)[0]; };
+  G.fridgeSpace = () => items('appliance').reduce((a, i) => a + (def(i).store || 0), 0);
+  G.canStore = r => G.fridgeSpace() > 0 && (G.S.fridge.some(d => d.r === r) || G.S.fridge.length < G.fridgeSpace());
+  G.storeLoot = r => {
+    if (!G.canStore(r)) return false; const d = takeLoot(r); if (!d) return false; const had = G.S.fridge.find(f => f.r === r);
+    if (had) had.n += d.n; else G.S.fridge.push({ r, n: d.n }); sfx('place'); G.save(); return true;
+  };
+  // returns { n } when served, { cash } when sold, null when the dish is not there. Fridge food is never sold, it waits for a counter
+  G.serveLoot = (r, from) => {
+    const ct = G.findCounter(r); if (from === 'fridge' && !ct) return null; const d = takeLoot(r, from); if (!d) return null; let res;
+    if (!ct) { const c = G.lootPrice(d); G.addCash(c); sfx('coin'); res = { cash: c }; } else {
+      const max = 260 * (def(ct).fresh || 1) * freshMul();
+      if (ct.dish) { ct.dish.n += d.n; ct.dish.t = Math.max(ct.dish.t, max * .8); } else ct.dish = { r, n: d.n, t: max, max };
+      sfx('plate'); res = { n: d.n };
+    }
+    G.save(); return res;
+  };
+  G.learnLoot = (r, from) => { if (!G.canLearn(r) || !takeLoot(r, from)) return false; G.S.learned[r] = 1; bump('learned'); sfx('unlock'); G.save(); return true; };
 
   /* ---------- goals + achievements ---------- */
   G.activeGoals = () => { const r = []; for (let i = 0; i < D.goals.length && r.length < 3; i++) if (!G.S.goalsDone.includes(i)) r.push({ i, g: D.goals[i], v: Math.min(D.goals[i].n, D.goals[i].v(G.S) || 0) }); return r; };
@@ -571,17 +622,18 @@ DH.Game = (() => {
     G.hunters.forEach(h => updHunter(h, dt)); G.hunters = G.hunters.filter(h => !h.gone);
     G.walkers.forEach(w => { w.at += dt; if (follow(w, dt, w.sp)) w.gone = true; }); G.walkers = G.walkers.filter(w => !w.gone);
     [...S.staff].forEach(z => updStaff(z, dt));
-    const fm = freshMul();
+    const fm = freshMul(), magic = S.staff.some(z => z.cls === 'wizard' && inHouse(z));
     S.items.forEach(i => {
       const c = i.cook;
       if (c) {
-        if (c.phase === 'cook') { c.t += dt; if (c.t >= c.dur) { c.phase = 'ready'; c.t = 0; sfx('ding'); emit('ready', i); } }
+        if (['prep', 'cook'].includes(c.phase) && !i.claim && !G.canCook() && !(G.S.time - G._ckT < 40)) { G._ckT = G.S.time; toast('Nobody can cook! Set a zombie to Cook or All-Rounder.', 'role_cook', 'bad'); }
+        if (c.phase === 'cook') { if (c.t >= c.dur) { c.phase = 'ready'; c.t = 0; sfx('ding'); emit('ready', i); } }
         else if (c.phase === 'ready') {
-          c.t += dt / fm; const R = D.recipes[c.r], stage = c.t > R.spoil * .6 ? 2 : 1;
+          if (!magic) c.t += dt / fm; const R = D.recipes[c.r], stage = c.t > R.spoil * .6 ? 2 : 1;
           if ((c.warn || 0) < stage && !G.findCounter(c.r)) { c.warn = stage; toast(R.name + (stage > 1 ? ' is about to spoil! ' : ' is stuck on the stove. ') + (items('counter').some(k => k.dish && k.dish.bad) ? 'Clear the bad food off your counter.' : 'Every counter is full, buy one in Build.'), 'warning', 'bad'); }
           if (c.t > D.recipes[c.r].spoil) { c.phase = 'spoiled'; delete i.claim; sfx('spoil'); toast(D.recipes[c.r].name + ' spoiled on the stove!', 'spoiled', 'bad'); } }
       }
-      if (i.dish && !i.dish.bad) { i.dish.t -= dt; if (i.dish.t <= 0) { i.dish.bad = true; sfx('spoil'); toast(D.recipes[i.dish.r].name + ' went off! Clean it up.', 'spoiled', 'bad'); } }
+      if (i.dish && !i.dish.bad && !magic) { i.dish.t -= dt; if (i.dish.t <= 0) { i.dish.bad = true; sfx('spoil'); toast(D.recipes[i.dish.r].name + ' went off! Clean it up.', 'spoiled', 'bad'); } }
     });
     if ((incT += dt) >= 20) { incT = 0; S.items.forEach(i => { const n = def(i).income; if (n) { const [x, y] = G.center(i); G.addCash(n, x, y); sfx('coin'); } }); }
     for (const k in S.rivals) if (S.rivals[k].cd > 0) S.rivals[k].cd -= dt;
