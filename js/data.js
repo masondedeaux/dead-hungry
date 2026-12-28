@@ -15,12 +15,22 @@ DH.Data = (() => {
     tombstone_steak: { name: 'Tombstone Steak',     lvl: 12, cost: 540,  time: 140, serv: 45, price: 30, xp: 140, spoil: 180, desc: 'Here lies dinner.' },
     rot_roast:       { name: 'Sunday Rot Roast',    lvl: 14, cost: 900, time: 220, serv: 70, price: 32, xp: 210, spoil: 260, desc: 'Aged. And aged. And aged.' },
     embalmed_cake:   { name: 'Embalmed Layer Cake', lvl: 16, cost: 1150, time: 280, serv: 75, price: 38, xp: 310, spoil: 400, desc: 'Will outlive the restaurant.' },
+    volcano_wings:   { name: 'Volcano Wings',       lvl: 18, cost: 1500, time: 320, serv: 85, price: 42, xp: 370, spoil: 380, desc: 'Erupts twice. Once on the plate.' },
+    circus_corndogs: { name: 'Bigtop Finger Dogs',  lvl: 21, cost: 1900, time: 360, serv: 100, price: 45, xp: 460, spoil: 420, desc: 'Step right up. Bring your own thumbs.' },
+    rocket_shake:    { name: 'Rocket Slime Shake',  lvl: 24, cost: 2400, time: 300, serv: 90, price: 56, xp: 520, spoil: 300, desc: 'Three, two, one, brain freeze.' },
+    grave_banquet:   { name: 'Grave Banquet',       lvl: 28, cost: 3200, time: 420, serv: 120, price: 62, xp: 760, spoil: 480, desc: 'Dress code: buried in your best.' },
     ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 18, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
     truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 130,  time: 45,  serv: 24, price: 28, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
     midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
   };
   // stolen dishes can teach their recipe this many levels before it unlocks. Higher values let raids skip the levelling
   const learnEarly = 3;
+  // recipe mastery: batches cooked for each star. Every star adds 5% to the price, and always at least $1
+  const mastery = [10, 30, 75];
+  // catering: three jobs a day from this level. Size is in batches, pay is a multiple of the menu price
+  const catering = { lvl: 5, sizes: [2, 3, 5], pay: 1.3, late: .7, brains: [0, 1, 2], hours: 24, renew: 20, who: ['Rotwood Funeral Home', 'The Crypt Club', 'Mayor Mould', 'Gravediggers Union', 'St. Fester Hospital', 'Count\'s Wedding', 'Bog Monster Prom', 'Werewolf Little League'] };
+  // food for friends: portions in one order, what the cook is paid for it, and the most visit tips in a day
+  const favour = { n: 10, pay: 1.5, tips: 12 };
   const ingredients = {
     ghost_pepper: { name: 'Ghost Pepper' }, grave_truffle: { name: 'Grave Truffle' }, moon_salt: { name: 'Moon Salt' }
   };
@@ -62,7 +72,10 @@ DH.Data = (() => {
     fountain_slime:{ name: 'Slime Fountain',   cat: 'decor',  cost: 2200, lvl: 11, charm: 36, desc: 'Pure class.' },
     gargoyle:      { name: 'Gargoyle',         cat: 'decor',  brains: 12, lvl: 3, charm: 26, rare: true, desc: 'Rare raid loot.' },
     disco:         { name: 'Danse Macabre',    cat: 'decor',  brains: 18, lvl: 5, charm: 40, rare: true, desc: 'Rare raid loot. Dead or alive, dance.' },
-    golden_brain:  { name: 'Golden Brain',     cat: 'decor',  brains: 40, lvl: 8, charm: 80, rare: true, desc: 'The ultimate flex.' }
+    golden_brain:  { name: 'Golden Brain',     cat: 'decor',  brains: 40, lvl: 8, charm: 80, rare: true, desc: 'The ultimate flex.' },
+    rocket_statue: { name: 'Rocket Trophy',    cat: 'decor',  brains: 50, lvl: 18, charm: 95, rare: true, desc: 'Rare raid loot from Rocket Burger.' },
+    tiki_idol:     { name: 'Volcano Idol',     cat: 'decor',  brains: 60, lvl: 20, charm: 110, rare: true, desc: 'Rare raid loot from the Volcano Tiki Lounge.' },
+    brain_jar:     { name: 'The Founder',      cat: 'decor',  brains: 100, lvl: 28, charm: 180, rare: true, desc: 'NutriCorp\'s boss, in a jar. Still gives orders.' }
   };
   const floors = {
     cracked: { name: 'Cracked Tile', cost: 0, charm: 0 }, checker: { name: 'Diner Checker', cost: 250, charm: 5 }, teal: { name: 'Teal Bathroom', cost: 450, charm: 9 },
@@ -134,7 +147,14 @@ DH.Data = (() => {
     { id: 'sushi',  name: 'Sushi Samurai',         lvl: 6,  def: 58,  cash: [340, 540],  xp: 120, cd: 240, rec: 45, ingr: ['grave_truffle', 'moon_salt'], rare: 'disco', rareP: .1, desc: 'Very sharp knives. Very sharp staff.' },
     { id: 'french', name: 'Chez Snoot',            lvl: 8,  def: 88,  cash: [560, 880], xp: 200, cd: 300, rec: 55, ingr: ['grave_truffle', 'grave_truffle'], rare: 'disco', rareP: .14, desc: 'The waiters wound with words.' },
     { id: 'crab',   name: "Cap'n Crabby's",        lvl: 11, def: 130, cash: [950, 1500], xp: 340, cd: 360, rec: 65, ingr: ['moon_salt', 'ghost_pepper'], rare: 'golden_brain', rareP: .08, desc: 'Guarded by one enormous crab.' },
-    { id: 'gold',   name: 'The Golden Fork',       lvl: 14, def: 190, cash: [1900, 3000], xp: 700, cd: 480, rec: 80, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .2, desc: 'Three stars. Zero survivors, ideally.' }
+    { id: 'gold',   name: 'The Golden Fork',       lvl: 14, def: 190, cash: [1900, 3000], xp: 700, cd: 480, rec: 80, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .2, desc: 'Three stars. Zero survivors, ideally.' },
+    // Gravesend, the second page of the map
+    { id: 'pizza',  city: true, name: "Papa Crustoni's",    lvl: 16, def: 235, cash: [2500, 3900],  xp: 900,  cd: 540, rec: 85,  ingr: ['ghost_pepper', 'grave_truffle', 'moon_salt'], rare: 'disco', rareP: .2, desc: 'A family business. A very large, very angry family.' },
+    { id: 'rocket', city: true, name: 'Rocket Burger',      lvl: 18, def: 275, cash: [3100, 4800],  xp: 1150, cd: 600, rec: 90,  ingr: ['moon_salt', 'moon_salt', 'ghost_pepper'], rare: 'rocket_statue', rareP: .1, desc: 'Fast food. Faster staff. They are on roller skates.' },
+    { id: 'tiki',   city: true, name: 'Volcano Tiki Lounge', lvl: 20, def: 320, cash: [3800, 5900],  xp: 1450, cd: 660, rec: 95,  ingr: ['ghost_pepper', 'ghost_pepper', 'ghost_pepper'], rare: 'tiki_idol', rareP: .1, desc: 'Tiny umbrellas. Enormous bouncers.' },
+    { id: 'circus', city: true, name: 'Bigtop Buffet',      lvl: 23, def: 370, cash: [4900, 7500],  xp: 1900, cd: 720, rec: 100, ingr: ['grave_truffle', 'grave_truffle', 'moon_salt'], rare: 'golden_brain', rareP: .15, desc: 'All you can eat, if the clowns let you leave.' },
+    { id: 'cloud',  city: true, name: 'Cloud Nine',         lvl: 26, def: 430, cash: [6200, 9500],  xp: 2500, cd: 780, rec: 110, ingr: ['moon_salt', 'moon_salt', 'grave_truffle'], rare: 'golden_brain', rareP: .25, desc: 'Ninety floors up. The view is to die for.' },
+    { id: 'corp',   city: true, name: 'NutriCorp Cafeteria', lvl: 30, def: 500, cash: [8500, 13000], xp: 3400, cd: 900, rec: 120, ingr: ['ghost_pepper', 'grave_truffle', 'moon_salt', 'moon_salt'], rare: 'brain_jar', rareP: .12, desc: 'They invented brain-free brains. This one is personal.' }
   ];
   const perks = {
     flyers:  { name: 'Creepy Flyers',   icon: 'chart',     max: 6, cost: 150, mult: 2.1, desc: 'Customers arrive 12% faster per level.' },
@@ -174,7 +194,10 @@ DH.Data = (() => {
     { t: 'Reach level 8',              n: 8,   v: S => S.level, brains: 5 },
     { t: 'Win 8 raids',                n: 8,   v: s('raidsWon'), brains: 6, xp: 150 },
     { t: 'Serve 400 customers',        n: 400, v: s('served'),  brains: 8, xp: 300 },
-    { t: 'Earn $50,000 in total',      n: 50000, v: s('earned'), brains: 12, xp: 600 }
+    { t: 'Earn $50,000 in total',      n: 50000, v: s('earned'), brains: 12, xp: 600 },
+    { t: 'Win a raid in Gravesend',    n: 1,   v: S => rivals.filter(r => r.city && (S.rivals[r.id] || {}).wins).length, brains: 10, xp: 900 },
+    { t: 'Reach level 20',             n: 20,  v: S => S.level, brains: 12 },
+    { t: 'Beat every rival in Gravesend', n: 6, v: S => rivals.filter(r => r.city && (S.rivals[r.id] || {}).wins).length, brains: 40, xp: 5000 }
   ];
   const achievements = [
     { id: 'served',   name: 'Bone Appetit',      icon: 'role_serve', d: 'Serve customers',        tiers: [10, 100, 500, 2500], v: s('served') },
@@ -182,15 +205,18 @@ DH.Data = (() => {
     { id: 'infected', name: 'Going Viral',       icon: 'bite',       d: 'Infect customers',       tiers: [1, 4, 10, 25],       v: s('infected') },
     { id: 'earned',   name: 'Dead Presidents',   icon: 'cash',       d: 'Earn cash',              tiers: [1000, 10000, 100000, 1e6], v: s('earned') },
     { id: 'cleaned',  name: 'Filthy Habits',     icon: 'broom',      d: 'Clean up messes',        tiers: [15, 100, 500, 2000], v: s('cleaned') },
-    { id: 'raids',    name: 'Food Fighter',      icon: 'role_guard', d: 'Win raids',              tiers: [1, 5, 20, 75],       v: s('raidsWon') },
-    { id: 'level',    name: 'Over the Hill',     icon: 'xp',         d: 'Reach a level',          tiers: [3, 7, 12, 20],       v: S => S.level },
+    { id: 'raids',    name: 'Food Fighter',      icon: 'role_guard', d: 'Win raids',              tiers: [1, 5, 20, 75, 200],  v: s('raidsWon') },
+    { id: 'level',    name: 'Over the Hill',     icon: 'xp',         d: 'Reach a level',          tiers: [3, 7, 12, 20, 30],       v: S => S.level },
     { id: 'charm',    name: 'Interior Decorator',icon: 'couch',      d: 'Reach a charm score',    tiers: [15, 60, 160, 400],   v: S => DH.Game ? DH.Game.charm() : 0 },
     { id: 'craving',  name: 'Mind Reader',       icon: 'heart',      d: 'Satisfy cravings',       tiers: [5, 40, 200, 800],    v: s('cravings') },
     { id: 'hunters',  name: 'Hunted the Hunter', icon: 'skull',      d: 'Defeat zombie hunters',  tiers: [1, 5, 20, 60],       v: s('hunters') },
     { id: 'trained',  name: 'Dead Lifts',        icon: 'muscle',     d: 'Train zombies',          tiers: [1, 10, 40, 120],     v: s('trained') },
-    { id: 'caught',   name: 'Dine and Die',      icon: 'warning',    d: 'Catch runaway diners',   tiers: [1, 8, 30, 100],      v: s('caught') }
+    { id: 'caught',   name: 'Dine and Die',      icon: 'warning',    d: 'Catch runaway diners',   tiers: [1, 8, 30, 100],      v: s('caught') },
+    { id: 'mastered', name: 'Master Chef',       icon: 'recipes',    d: 'Master recipes',         tiers: [1, 5, 12],           v: S => Object.values(S.made || {}).filter(n => n >= mastery[2]).length },
+    { id: 'catered',  name: 'Meals on Hearses',  icon: 'gift',       d: 'Finish catering jobs',   tiers: [1, 5, 20, 50],       v: s('catered') },
+    { id: 'favours',  name: 'Good Neighbour',    icon: 'staff',      d: 'Cook for friends',       tiers: [1, 5, 20],           v: s('favours') }
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, learnEarly, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+  return { recipes, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
 })();

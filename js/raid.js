@@ -7,7 +7,7 @@ DH.Raid = (() => {
      map: one character per tile, row = y, column = x, walls behind row 0 and column 0, door on the right at row `door`.
      S stove, C counter, T table, rdlu empty chair facing right/down/left/up, RDLU same with a customer, B boss, K cook (first = head chef), others = DECOR.
      k tunes the staff so that team power = rival.def wins about half the time. dishes: [recipe, servings] per counter, left to right, top to bottom. */
-  const DECOR = { a: 'statue_angel', b: 'barrel_toxic', c: 'candles', f: 'fridge', g: 'golden_brain', h: 'arcade', j: 'jukebox', k: 'sink', m: 'gumball', n: 'lamp_lantern', p: 'plant_dead', q: 'aquarium', s: 'skeleton', t: 'tv', v: 'plant_flytrap', w: 'fountain_slime', y: 'gargoyle', '~': 'rug_web' };
+  const DECOR = { a: 'statue_angel', b: 'barrel_toxic', c: 'candles', f: 'fridge', g: 'golden_brain', h: 'arcade', j: 'jukebox', k: 'sink', m: 'gumball', n: 'lamp_lantern', p: 'plant_dead', q: 'aquarium', s: 'skeleton', t: 'tv', v: 'plant_flytrap', w: 'fountain_slime', y: 'gargoyle', '~': 'rug_web', o: 'disco', x: 'rocket_statue', i: 'tiki_idol', z: 'brain_jar' };
   const RIVALS = {
     sunny: { floor: 'checker', wall: 'diner', win: 'gingham', door: 4, k: 1.24, table: 'table_diner', chair: 'chair_diner', stove: 'stove_rusty', counter: 'counter_wood', sign: '#ffb52b', cook: 'Fry Cook', boss: 'Sunny Griddle',
       look: { shirt: '#ffd23f', hat: null, hair: 'afro', hairColor: '#e2703b', beard: 'stache', build: 1.12 }, dishes: [['toe_jam', 8], ['brainburger', 8], ['eyeball_soup', 8]],
@@ -25,7 +25,25 @@ DH.Raid = (() => {
       map: ['SSSf..q.q.b', '.....B..K..', '.C.C.C.....', '...K...K...', '...........', '.RTL.RTl...', '...........', '.RTL.rTL.K.', '..K........', 'b.y....w..b'] },
     gold: { floor: 'marble', wall: 'gold', win: 'golden', door: 5, k: 1.31, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_marble', sign: '#ffd84a', cook: 'Star Chef', boss: 'Auguste Goldfork',
       look: { type: 'celeb', shirt: '#ffc93c', shirtStyle: 'sequin', glasses: 'sun', hat: 'toque', hair: 'quiff', hairColor: '#f5d67a', beard: 'goatee', pants: '#5a2f7c', sleeve: 'long' }, dishes: [['tombstone_steak', 10], ['truffle_brain', 8], ['midnight_feast', 6], ['embalmed_cake', 8]],
-      map: ['SSSSf..c.q.g', '.....B...K..', 'C..CC...C...', '..K....K....', '............', '.RTL.RTl....', '.........K..', '.RTl.rTL....', '..K.....K...', '.....D......', 'a.g..T..n..a'] }
+      map: ['SSSSf..c.q.g', '.....B...K..', 'C..CC...C...', '..K....K....', '............', '.RTL.RTl....', '.........K..', '.RTl.rTL....', '..K.....K...', '.....D......', 'a.g..T..n..a'] },
+    pizza: { floor: 'checker', wall: 'brick', win: 'gingham', door: 5, k: 1.42, table: 'table_diner', chair: 'chair_diner', stove: 'stove_inferno', counter: 'counter_marble', sign: '#ff6a4a', cook: 'Cousin', boss: 'Papa Crustoni',
+      look: { type: 'chef', shirt: '#d8423c', shirtStyle: 'chef', hat: 'toque', hair: 'sidepart', hairColor: '#8f8794', beard: 'stache', noseStyle: 'long', build: 1.3 }, dishes: [['spleen_pizza', 16], ['spleen_pizza', 16], ['gut_spaghetti', 14], ['volcano_wings', 5]],
+      map: ['SSSSf.k.p.jp', '....B...K...', 'CC.CC...K...', '............', '..K....K....', '............', '.RTL.RTL....', '........K...', '.RTl.rTL....', '..K..K......', 'p..RTL..n..p'] },
+    rocket: { floor: 'teal', wall: 'diner', win: 'neon', door: 5, k: 1.47, table: 'table_neon', chair: 'chair_diner', stove: 'stove_gas', counter: 'counter_steel', sign: '#5ad8ff', cook: 'Carhop', boss: 'Captain Ketchup', bossSpd: 1.75,
+      look: { shirt: '#e8483f', hat: 'cap', hatColor: '#5ad8ff', hair: 'quiff', hairColor: '#2b1d2e', glasses: 'sun', build: 1.1 }, dishes: [['brainburger', 30], ['circus_corndogs', 5], ['tombstone_steak', 10], ['midnight_feast', 8]],
+      map: ['SSSSf..j.t.x', '.....B..K...', 'CCCC....K...', '..K.........', '......K.....', '............', '.RTL..RTL...', '..K.....K...', '.RTL..rTL...', '.....K......', 'm..RTl..n..m'] },
+    tiki: { floor: 'wood', wall: 'crypt', win: 'gothic', door: 6, k: 1.5, table: 'table_crate', chair: 'chair_bone', stove: 'stove_cauldron', counter: 'counter_wood', sign: '#ffb03a', cook: 'Bouncer', boss: 'Big Kahuna Moe',
+      look: { shirt: '#3fae6a', shirtStyle: 'dots', hair: 'bun', hairColor: '#2b1d2e', beard: 'full', sleeve: 'short', shorts: true, build: 1.3 }, dishes: [['volcano_wings', 6], ['bone_ribs', 14], ['circus_corndogs', 5], ['slime_sushi', 20]],
+      map: ['SSSS.i..q.q.v', '.....B...K...', 'CC..CC...K...', '..K..........', '.......K.....', '.RTL.........', '.....RTL.....', '..K......K...', '.RTL.........', '.....RTl..K..', '..K..........', 'v..w...n...iv'] },
+    circus: { floor: 'checker', wall: 'purple', win: 'stained', door: 6, k: 1.43, table: 'table_diner', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_wood', sign: '#ff5a9a', cook: 'Clown', boss: 'Ringmaster Rex', bossSpd: 1.6,
+      look: { type: 'celeb', shirt: '#c22f4a', shirtStyle: 'sequin', hat: 'cap', hatColor: '#2b1d2e', hair: 'mullet', hairColor: '#ff7a2a', beard: 'stache', sleeve: 'long', build: 1.2 }, dishes: [['circus_corndogs', 12], ['rocket_shake', 5], ['maggot_mac', 40], ['embalmed_cake', 14]],
+      map: ['SSSSf..h.h..m', '......B..K...', 'CC..CC...K...', '..K..........', '.......K.....', '.RTL..RTL....', '.............', '..K..o...K...', '.............', '.RTL..RTL.K..', '...K.........', 'm..RTL.RTl..m'] },
+    cloud: { floor: 'marble', wall: 'crypt', win: 'golden', door: 6, k: 1.52, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_marble', sign: '#bfe6ff', cook: 'Sky Chef', boss: 'Madame Altitude', bossSpd: 1.5,
+      look: { type: 'celeb', shirt: '#8fb8ff', shirtStyle: 'sequin', hair: 'bun', hairColor: '#f4f0ff', glasses: 'sun', lash: true, sleeve: 'long' }, dishes: [['truffle_brain', 24], ['grave_banquet', 5], ['midnight_feast', 14], ['tombstone_steak', 24]],
+      map: ['SSSSf..q.q.qg', '.....B...K...', 'C.CC.C...K...', '..K..........', '......K......', '.RTL.RTL..K..', '.............', '..K.....K....', '.RTL.RTL.....', '..........K..', '.RTL.RTl.....', '....K........', 'a..c..w..c..a'] },
+    corp: { floor: 'marble', wall: 'gold', win: 'neon', door: 7, k: 1.57, table: 'table_neon', chair: 'chair_diner', stove: 'stove_inferno', counter: 'counter_steel', sign: '#7be04a', cook: 'Food Scientist', boss: 'Dr. Blandwell', bossSpd: 1.6,
+      look: { type: 'nurse', shirt: '#eef4f2', shirtStyle: 'chef', hat: null, hair: 'sidepart', hairColor: '#b9c4c9', glasses: 'sun', beard: null, noseStyle: 'long', sleeve: 'long', pants: '#2b2238', build: 1.2 }, dishes: [['grave_banquet', 10], ['rocket_shake', 12], ['embalmed_cake', 20], ['truffle_brain', 20], ['volcano_wings', 14]],
+      map: ['SSSSSf..t.t.zb', '......B...K...', 'CC.CC.C...K...', '..K...........', '.......K...K..', '.RTL..RTL.....', '..............', '....K.........', '.RTL..RTL..K..', '..............', '..K....K...K..', '.RTL..RTL.....', 'b....K........', 'b.k..n..n..k.b'] }
   };
   const VEC = [[1, 0], [0, 1], [-1, 0], [0, -1]], rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
@@ -61,7 +79,7 @@ DH.Raid = (() => {
         for (let k = 0; k < open.length; k++) VEC.forEach(v => { const x = open[k].x + v[0], y = open[k].y + v[1], c = y * GW + x; if (x < 0 || y < 0 || x >= W || y >= H || solid[c] || been.has(c)) return; been.add(c); open.push({ x, y, d: open[k].d + 1 }); });
         if (open.filter(o => o.d > 2).length >= cfg.staff.length + 6) break;
       }
-      const spots = open.filter(o => o.d > 2), used = [];
+      S.open = open; const spots = open.filter(o => o.d > 2), used = [];
       cfg.staff.forEach((m, i) => {
         const at = spots.map(o => [o, i ? Math.min(3.5, ...used.map(u => dist(u, o))) * 2 + o.d * .15 : o.d]).sort((a, b) => b[1] - a[1])[0][0]; used.push(at); spots.splice(spots.indexOf(at), 1);
         const f = { k: i ? 'cook' : 'boss', zed: true, x: at.x + .5, y: at.y + .5, dir: 1, hx: at.x + .5, hy: at.y + .5, boss: !i, name: m.name, look: m.look, cls: m.cls, pw: m.pw }; S.foes.push(f); if (!i) S.boss = f;
@@ -174,6 +192,13 @@ DH.Raid = (() => {
       }
       if (S.won) { if ((S.wonT -= dt) <= 0) S.finish(true); } else if (S.zs.every(z => z.ko) || S.t > 180) S.finish(false);
     };
+    if (opt.visit) S.step = dt => { // just looking: their zombies potter about and the customers eat
+      S.t += dt; all.forEach(a => { a.at = (a.at || 0) + dt; }); S.custs.forEach(c => { c.anim = 'eat'; });
+      S.foes.forEach(f => {
+        if (!f.to || dist(f, f.to) < .2 || f.walk < 0) { const o = S.open[Math.floor(Math.random() * S.open.length)]; f.stay = f.to ? rnd(1.5, 6) : rnd(0, 3); f.to = { x: o.x + .5, y: o.y + .5 }; f.walk = 14; f.pose = Math.random() < .2 ? 'cheer' : 'idle'; if (f.stay > 1 && Math.random() < .6) f.dir = Math.floor(Math.random() * 2); }
+        if ((f.stay -= dt) > 0) { f.anim = f.pose; return; } f.walk -= dt; go(f, f.to.x, f.to.y, dt, .9);
+      });
+    };
     return S;
   }
 
@@ -217,7 +242,7 @@ DH.Raid = (() => {
     function clampCam() { const s = (W + H); cam.x = clamp(cam.x, mid[0] - s * 30, mid[0] + s * 30); cam.y = clamp(cam.y, mid[1] - s * 18 - 40, mid[1] + s * 18); }
     function resize() {
       dpr = Math.min(2, window.devicePixelRatio || 1); vw = cv.clientWidth || window.innerWidth; vh = cv.clientHeight || window.innerHeight; cv.width = vw * dpr; cv.height = vh * dpr;
-      cam.z = clamp(Math.min((vw - 16) / ((W + H) * 48 + 90), (vh - 210) / ((W + H) * 24 + 150)), .5, 1.6); cam.x = mid[0]; cam.y = mid[1] - 50 + 20 / cam.z; if ((W + H) * 48 * cam.z > vw) { const d = P(W - 1, S.DY + .5); cam.x = d[0]; }
+      cam.z = clamp(Math.min((vw - 16) / ((W + H) * 48 + 90), (vh - 210) / ((W + H) * 24 + 150)), opt.visit ? .27 : .5, 1.6); cam.x = mid[0]; cam.y = mid[1] - 50 + 20 / cam.z; if (!opt.visit && (W + H) * 48 * cam.z > vw) { const d = P(W - 1, S.DY + .5); cam.x = d[0]; }
     }
     function layer() {
       const sc = Math.min(1.5, dpr * 1.25), x0 = -(H + 11) * 48, x1 = (W + 13) * 48, y0 = -11 * 24 - 200, y1 = (W + H + 13) * 24; bg = document.createElement('canvas'); bg.width = (x1 - x0) * sc; bg.height = (y1 - y0) * sc; bgBox = [x0, y0, x1 - x0, y1 - y0];
@@ -248,14 +273,15 @@ DH.Raid = (() => {
     function actor(a) {
       const [x, y] = P(a.x, a.y); ctx.save(); ctx.translate(x, y);
       const o = sel && sel.order, mark = o && o.t === a; if (sel === a || mark) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, (a.boss ? 42 : 29) + Math.sin(t * 6) * 2, 0, 7); ctx.fillStyle = mark ? 'rgba(255,80,60,.35)' : 'rgba(150,255,90,.45)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = mark ? '#ff5a4a' : '#d8ff8a'; ctx.stroke(); ctx.restore(); }
-      if (a.zed && !a.dead && !mark) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, a.boss ? 40 : 27, 0, 7); ctx.fillStyle = 'rgba(255,70,50,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff5a4a'; ctx.stroke(); ctx.restore(); } // red ring: not one of yours
-      if (a.hurt > 0 && !a.ko) ctx.translate(Math.sin(t * 60) * 3, 0); const s = a.boss ? 1.35 : 1; ctx.scale(s, s); if (a.dead) ctx.globalAlpha = clamp(1.2 - a.fade, 0, 1);
+      if (a.zed && !a.dead && !mark && !opt.visit) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, a.boss ? 40 : 27, 0, 7); ctx.fillStyle = 'rgba(255,70,50,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff5a4a'; ctx.stroke(); ctx.restore(); } // red ring: not one of yours
+      if (a.hurt > 0 && !a.ko) ctx.translate(Math.sin(t * 60) * 3, 0); const s = a.boss && !opt.visit ? 1.35 : 1; ctx.scale(s, s); if (a.dead) ctx.globalAlpha = clamp(1.2 - a.fade, 0, 1);
       if (a.boss && cfg.crab) { if (a.dead) { ctx.translate(0, -30); ctx.rotate(Math.PI); ctx.translate(0, 10); } crab(a); }
-      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z' || !!a.zed, dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
+      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z' || !!a.zed, dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' || opt.visit ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
       ctx.restore(); if (a.munch > 0) { const k = (t * 5) % 1; ctx.fillStyle = '#d8362e'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x + Math.cos(i * 1.9) * 26 * k, y - 30 - Math.sin(k * 3) * 16 + i * 3, 3.2 * (1 - k), 0, 7); ctx.fill(); } }
     }
     function over(a) {
       if (a.dead || a.gone) return; const [x, y] = P(a.x, a.y);
+      if (opt.visit) { if (a.zed) text(a.name, x, y - 94, (sel === a ? 14 : 11) / clamp(cam.z, .4, 1), sel === a ? '#d8ff9a' : '#fff'); return; }
       if (a.k === 'z') { if (a.ko) return; bar(x, y - 92, 38, 6, a.hp / a.max, zcol(a.hp / a.max)); if (a.prog > 0) bar(x, y - 104, 38, 6, a.prog, '#6fe3ff'); if (sel === a) text(a.name || '', x, y - 112, 13, '#d8ff9a'); }
       else if (a.k !== 'cust') { const h = a.boss ? cfg.crab ? 112 : 136 : 96; if (a.awake || a.boss || a.zed) bar(x, y - h, a.boss ? 60 : 38, a.boss ? 8 : 6, a.hp / a.max, '#ff4a3a'); if (a.boss) icon('star', x, y - h - 17, 30); else if (a.chef) icon('role_cook', x, y - h - 13, 22); }
       else if (a.react < 0) icon('warning', x, y - 100 + Math.sin(t * 9) * 3, 20);
@@ -264,7 +290,7 @@ DH.Raid = (() => {
     function arrow(x, y) { y += Math.sin(t * 8) * 5; ctx.beginPath(); ctx.moveTo(x - 13, y - 14); ctx.lineTo(x + 13, y - 14); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fillStyle = '#ff5a4a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); }
     function item(i) {
       sprite(i); const [x, y] = P(i.x, i.y); if (F.hasDynamic(i.type)) guard(() => { ctx.translate(x, y); F.drawDynamic(ctx, i.type, i.rot, t + i.x, { active: i.type === cfg.stove && !S.over, on: true }); });
-      if (i.dish) { if (sel) { ctx.globalAlpha = .4 + Math.sin(t * 5) * .2; ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.ellipse(x, y - 48, 28, 18, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } icon(i.dish.r, x, y - 52, 44); text('' + i.dish.n, x + 16, y - 38, 13, '#fff'); }
+      if (i.dish) { if (sel && !opt.visit) { ctx.globalAlpha = .4 + Math.sin(t * 5) * .2; ctx.fillStyle = '#fff3a0'; ctx.beginPath(); ctx.ellipse(x, y - 48, 28, 18, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1; } icon(i.dish.r, x, y - 52, 44); text('' + i.dish.n, x + 16, y - 38, 13, '#fff'); }
     }
     function scene() {
       ctx.drawImage(bg, ...bgBox); S.items.forEach(i => { if (i.flat) item(i); });
@@ -276,8 +302,17 @@ DH.Raid = (() => {
       S.custs.forEach(over); S.foes.forEach(over); S.zs.forEach(over); if (o && o.k === 'steal') arrow(...P(o.c.x, o.c.y, 92));
       fx.forEach(f => { const k = f.t / 1.1, [x, y] = P(f.x, f.y, f.z + k * 34); ctx.globalAlpha = k > .65 ? (1 - k) / .35 : 1; text(f.text, x + f.dx, y, f.size * (1 + Math.max(0, .5 - f.t * 4)), f.color); ctx.globalAlpha = 1; });
     }
+    function visitHud() {
+      const r = opt.rival, but = (x, y, w, h, s, col, f) => { box(x, y, w, h, 13, col, 3); text(s, x + w / 2, y + h / 2 + 1, 17, '#fff'); btns.push({ x, y, w, h, f }); }, leave = o => { if (!sent) { sent = true; destroy(); onDone && onDone(o); } };
+      but(10, 10, 84, 44, 'Back', '#7a4fa8', () => leave({}));
+      const cx = vw < 560 ? vw / 2 + 44 : vw / 2; let fs = 23; do ctx.font = fs + 'px ' + FONT; while (ctx.measureText(r.name).width > vw - 210 + (vw < 560 ? 70 : 0) && --fs > 12); text(r.name, cx, 24, fs, '#ffe14a'); text('Level ' + r.level + '  Defence ' + r.def, cx, 46, 13, '#fff');
+      if (sel) { const c = DH.Data.classes[sel.cls], w = Math.min(vw - 24, 330), x = vw / 2 - w / 2, y = vh - 138; box(x, y, w, 56, 14, 'rgba(58,32,84,.94)', 3); ctx.drawImage(cached('v' + sel.id, 64, 64, g => { g.translate(32, 32); C.portrait(g, Object.assign({}, sel.look, { skinTone: sel.cls }), true, 60, 0, 'happy'); }), x + 4, y + 2, 52, 52); text(sel.name, x + 64, y + 19, 16, '#d8ff9a', 'left'); text(c.name + '  Power ' + sel.pw, x + 64, y + 39, 13, '#fff', 'left'); } else text('Tap a zombie to meet them', vw / 2, vh - 92, 14, '#fff');
+      const row = [opt.tip && ['TIPS $' + opt.tip.cash + (opt.tip.brains ? ' +brain' : ''), '#4f9a1c', () => { const t = opt.tip; opt.tip = null; opt.onTip && opt.onTip(t); }], opt.canRaid && ['RAID', '#c7342c', () => leave({ raid: true })]].filter(Boolean), bw = Math.min(180, (vw - 36) / 2);
+      row.forEach(([s, col, f], i) => but(vw / 2 + (i - row.length / 2) * (bw + 12) + 6, vh - 68, bw, 50, s, col, f));
+    }
     function hud(dt) {
       btns.length = 0; const boss = S.boss, narrow = vw < 560;
+      if (opt.visit) return visitHud();
       box(10, 10, 62, 54, 12, '#7a4fa8', 3); btns.push({ x: 10, y: 10, w: 62, h: 54, f: () => S.finish(false, true) });
       ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(28, 17); ctx.lineTo(28, 45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(29, 18); for (let i = 0; i <= 8; i++) ctx.lineTo(29 + i * 3.4, 18 + Math.sin(i * .8 + t * 5) * 2); for (let i = 8; i >= 0; i--) ctx.lineTo(29 + i * 3.4, 34 + Math.sin(i * .8 + t * 5) * 2); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); text('RETREAT', 41, 54, 10, '#fff');
       const bw = Math.min(340, vw - (narrow ? 130 : 220)), bx = narrow ? 90 + bw / 2 + 10 : vw / 2; text(boss.name, bx, 21, narrow ? 15 : 19, '#ffe14a'); bar(bx, 36, bw, 15, boss.hp / boss.max, '#ff4a3a'); icon('star', bx - bw / 2 - 2, 43, 34);
@@ -318,7 +353,7 @@ DH.Raid = (() => {
     }
     function tap(sx, sy) {
       const b = btns.find(b => sx >= b.x && sx <= b.x + b.w && sy >= b.y && sy <= b.y + b.h); if (S.over) return; if (b) return b.f();
-      const h = pick(sx, sy); if (h.z) { sel = sel === h.z ? null : h.z; return play('click'); }
+      const h = pick(sx, sy); if (opt.visit) { sel = h.f && h.f.zed && sel !== h.f ? h.f : null; if (sel) play('click'); return; } if (h.z) { sel = sel === h.z ? null : h.z; return play('click'); }
       const at = h.f || h.c; // nobody selected: the closest zombie without orders volunteers
       if (at && !sel) sel = S.zs.filter(z => !z.ko).sort((a, b) => dist(a, at) + (a.order ? 9 : 0) - dist(b, at) - (b.order ? 9 : 0))[0] || null;
       if (!sel) return; if (at) { S.order(sel, h.f ? { k: 'hit', t: h.f } : { k: 'steal', c: h.c }); hint = Math.min(hint, .5); return play('zombie'); }

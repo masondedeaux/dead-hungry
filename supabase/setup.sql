@@ -1,4 +1,4 @@
--- Dead Hungry online: friend codes and cafe raids.
+-- Dead Hungry online: friend codes, cafe raids and food orders.
 -- Paste all of this into Supabase > SQL Editor and press Run. It is safe to run again: nothing is deleted.
 -- The tables sit in a private schema that the game cannot read. Players only reach them through the functions below,
 -- and every function works on the signed-in player's own rows or on a cafe whose code the player knows.
@@ -31,6 +31,23 @@ create table if not exists private.raids (
 );
 create index if not exists raids_raider on private.raids (raider, started_at);
 create index if not exists raids_victim on private.raids (victim, victim_slot, finished_at);
+-- food orders between friends. One is open until it is filled, and finished once closed_at is set
+create table if not exists private.orders (
+  id uuid primary key default gen_random_uuid(),
+  asker uuid not null references auth.users (id) on delete cascade,
+  asker_slot smallint not null,
+  asker_name text not null,
+  cook uuid not null references auth.users (id) on delete cascade,
+  cook_slot smallint not null,
+  cook_name text not null,
+  recipe text not null check (recipe ~ '^[a-z_]{3,24}$'),
+  asked_at timestamptz not null default now(),
+  filled_at timestamptz,
+  closed_at timestamptz
+);
+create index if not exists orders_asker on private.orders (asker, asker_slot, asked_at);
+create index if not exists orders_cook on private.orders (cook, cook_slot, asked_at);
+alter table private.orders enable row level security;
 alter table private.cafes enable row level security;
 alter table private.raids enable row level security;
 revoke all on all tables in schema private from public, anon, authenticated;
@@ -117,28 +134,106 @@ begin
     where victim = me and victim_slot = p_slot and finished_at > p_after order by finished_at desc limit 20) r), '[]'::jsonb);
 end $$;
 
--- swap your code for a new one, so people holding the old one can no longer find you
+-- swap your code for a new one, so people holding the old one can no longer find you. Orders still waiting for you are cleared
 create or replace function public.cafe_newcode(p_slot int) returns text
 language plpgsql security definer set search_path = '' as $$
 declare c text;
 begin
+  update private.orders set closed_at = now() where cook = auth.uid() and cook_slot = p_slot and filled_at is null and closed_at is null;
   update private.cafes set code = private.new_code() where owner = auth.uid() and slot = p_slot returning code into c;
   return c;
+end $$;
+
+-- ask a friend to cook for you: once every 20 hours for each cafe
+create or replace function public.order_ask(p_slot int, p_code text, p_recipe text) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); mine private.cafes; c private.cafes; w int;
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  if p_recipe is null or p_recipe !~ '^[a-z_]{3,24}$' then raise exception 'bad recipe'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  select * into mine from private.cafes where owner = me and slot = p_slot;
+  if not found then return jsonb_build_object('error', 'offline'); end if;
+  select * into c from private.cafes where code = p_code;
+  if not found then return jsonb_build_object('error', 'gone'); end if;
+  if c.owner = me then return jsonb_build_object('error', 'own'); end if;
+  select greatest(0, coalesce(ceil(extract(epoch from max(asked_at) + interval '20 hours' - now())), 0))::int into w
+  from private.orders where asker = me and asker_slot = p_slot and cook = c.owner and cook_slot = c.slot;
+  if w > 0 then return jsonb_build_object('error', 'wait', 'wait', w); end if;
+  if (select count(*) from private.orders where asker = me and asked_at > now() - interval '20 hours') >= 36 then
+    return jsonb_build_object('error', 'limit'); end if;
+  if (select count(*) from private.orders where cook = c.owner and cook_slot = c.slot and filled_at is null and closed_at is null
+      and asked_at > now() - interval '3 days') >= 12 then return jsonb_build_object('error', 'full'); end if;
+  delete from private.orders where asker = me and asked_at < now() - interval '30 days';
+  insert into private.orders (asker, asker_slot, asker_name, cook, cook_slot, cook_name, recipe)
+  values (me, p_slot, mine.name, c.owner, c.slot, c.name, p_recipe);
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- orders waiting for your cafe, and your own orders that are waiting or have arrived. Unfilled orders lapse after 3 days
+create or replace function public.order_list(p_slot int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  return jsonb_build_object(
+    'todo', coalesce((select jsonb_agg(to_jsonb(t) order by t.at) from (
+      select id, asker_name as name, recipe, asked_at as at from private.orders
+      where cook = me and cook_slot = p_slot and filled_at is null and closed_at is null and asked_at > now() - interval '3 days'
+      order by asked_at limit 12) t), '[]'::jsonb),
+    'mine', coalesce((select jsonb_agg(to_jsonb(t) order by t.done desc, t.at) from (
+      select id, cook_name as name, recipe, filled_at is not null as done, asked_at as at from private.orders
+      where asker = me and asker_slot = p_slot and closed_at is null and (filled_at is not null or asked_at > now() - interval '3 days')
+      order by (filled_at is not null) desc, asked_at limit 20) t), '[]'::jsonb));
+end $$;
+
+-- send the food for an order made to your own cafe. Asking again gives the same answer, in case the first reply got lost
+create or replace function public.order_fill(p_slot int, p_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid();
+begin
+  update private.orders set filled_at = now()
+  where id = p_id and cook = me and cook_slot = p_slot and filled_at is null and closed_at is null and asked_at > now() - interval '73 hours';
+  if found then return true; end if;
+  return exists (select 1 from private.orders where id = p_id and cook = me and cook_slot = p_slot and filled_at is not null);
+end $$;
+
+-- turn down an order made to your own cafe
+create or replace function public.order_decline(p_slot int, p_id uuid) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  update private.orders set closed_at = now()
+  where id = p_id and cook = auth.uid() and cook_slot = p_slot and filled_at is null and closed_at is null;
+  return found;
+end $$;
+
+-- confirm that food for your own orders has arrived in your game
+create or replace function public.order_take(p_slot int, p_ids uuid[]) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if p_ids is null or cardinality(p_ids) > 20 then raise exception 'too many orders'; end if;
+  update private.orders set closed_at = now()
+  where id = any (p_ids) and asker = auth.uid() and asker_slot = p_slot and filled_at is not null and closed_at is null;
+  return found;
 end $$;
 
 -- take your own cafe offline
 create or replace function public.cafe_delete(p_slot int) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
+  update private.orders set closed_at = now() where closed_at is null
+    and ((asker = auth.uid() and asker_slot = p_slot) or (cook = auth.uid() and cook_slot = p_slot and filled_at is null));
   delete from private.cafes where owner = auth.uid() and slot = p_slot;
   return found;
 end $$;
 
 -- only signed-in players may call these (guests count as signed in)
 revoke all on function public.cafe_save(int, text, int, jsonb), public.cafe_get(int, text[]), public.raid_start(int, text),
-  public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int) from public, anon;
+  public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int),
+  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]) from public, anon;
 grant execute on function public.cafe_save(int, text, int, jsonb), public.cafe_get(int, text[]), public.raid_start(int, text),
-  public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int) to authenticated;
+  public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int),
+  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]) to authenticated;
 
 commit;
 notify pgrst, 'reload schema';

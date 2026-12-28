@@ -23,7 +23,7 @@ DH.Game = (() => {
     const S = {
       v: 1, cash: 500, brains: 5, xp: 0, level: 1, rep: 22, exp: 0, floor: 'cracked', wall: 'rundown', owned: { cracked: 1, rundown: 1 },
       items: [it('stove_rusty', 1, 0, 1), it('counter_wood', 3, 0, 1), it('table_crate', 2, 3, 0), it('chair_crate', 1, 3, 0), it('table_crate', 3, 5, 0), it('chair_crate', 2, 5, 0), it('plant_dead', 0, 6, 0)],
-      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0, online: false, code: '', friends: [], raidSeen: '', raidLog: [],
+      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0, online: false, code: '', friends: [], raidSeen: '', raidLog: [], made: {}, cater: { offers: [], order: null, next: 0 }, visits: {}, asked: {}, gotOrders: [], sending: null,
       set: { sfx: true, music: true, speed: 1, goals: true, pops: true }, time: 0, last: Date.now(), seen: {}
     };
     const look = DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook('local', Math.random) : { type: 'local' };
@@ -57,6 +57,8 @@ DH.Game = (() => {
     const codes = new Set(); o.friends = (Array.isArray(o.friends) ? o.friends : []).filter(f => f && /^[0-9A-F]{8}$/.test(f.code) && !codes.has(f.code) && codes.add(f.code)).map(f => ({ code: f.code, name: G.cleanName(f.name), level: Math.max(1, Math.round(Number(f.level)) || 1) }));
     if (!/^[0-9A-F]{8}$/.test(o.code)) o.code = ''; o.online = o.online === true && !!o.code; o.raidSeen = typeof o.raidSeen === 'string' ? o.raidSeen : '';
     o.raidLog = (Array.isArray(o.raidLog) ? o.raidLog : []).filter(r => r).slice(0, 8).map(r => ({ name: G.cleanName(r.name), won: !!r.won, n: Number(r.n) || 0 }));
+    const obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, nums = v => Object.fromEntries(Object.entries(obj(v)).filter(([, n]) => Number.isFinite(n) && n > 0)); o.made = nums(o.made); o.visits = nums(o.visits); o.asked = nums(o.asked); if (!o.sending || typeof o.sending.id !== 'string' || !D.recipes[o.sending.r]) o.sending = null; o.gotOrders = (Array.isArray(o.gotOrders) ? o.gotOrders : []).filter(i => typeof i === 'string');
+    const job = j => j && D.recipes[j.r] && j.n > 0 && j.cash >= 0 && j.xp >= 0 && j.brains >= 0, ct = obj(o.cater); o.cater = { offers: (Array.isArray(ct.offers) ? ct.offers : []).filter(job), order: job(ct.order) && ct.order.have >= 0 ? ct.order : null, next: Number(ct.next) || 0 };
     o.crypt = (Array.isArray(o.crypt) ? o.crypt : []).filter(z => z && D.monsters[z.cls]);
     o.items.forEach(i => { if (i.cook && !D.recipes[i.cook.r]) i.cook = null; if (i.dish) { if (!D.recipes[i.dish.r]) i.dish = null; else i.dish.res = 0; } });
     [...o.staff, ...o.crypt].forEach(z => { if (!D.classes[z.cls]) z.cls = 'shambler'; if (!D.roles[z.role]) z.role = 'auto'; ['spd', 'str', 'en'].forEach(k => { z[k] = Number(z[k]) || 3; }); ['up', 'away', 'hunger'].forEach(k => { z[k] = Number(z[k]) || 0; }); if (!(z.e >= 0)) z.e = 100; });
@@ -120,7 +122,8 @@ DH.Game = (() => {
   G.charm = () => G.S.items.reduce((a, i) => a + def(i).charm, 0) + D.floors[G.S.floor].charm + D.walls[G.S.wall].charm + D.windows[G.S.window].charm;
   G.repCap = () => clamp(48 + G.charm() * .45, 0, 100);
   G.staffCap = () => 3 + G.S.exp + perk('bunks');
-  G.price = r => Math.round(D.recipes[r].price * (1 + perk('sauce') * .08));
+  G.stars = r => D.mastery.filter(n => (G.S.made[r] || 0) >= n).length;
+  G.price = r => { const p = D.recipes[r].price * (1 + perk('sauce') * .08), s = G.stars(r); return Math.max(Math.round(p * (1 + s * .05)), Math.round(p) + s); };
   G.stat = (S, k) => S.stats[k] = (S.stats[k] || 0);
   const bump = (k, n = 1) => { G.S.stats[k] = (G.S.stats[k] || 0) + n; };
   G.bump = bump;
@@ -231,7 +234,7 @@ DH.Game = (() => {
     const max = 260 * (def(ct).fresh || 1) * freshMul();
     if (ct.dish) { ct.dish.n += c.serv; ct.dish.t = Math.max(ct.dish.t, max * .8); } else ct.dish = { r: c.r, n: c.serv, t: max, max };
     const [x, y] = G.center(stove); stove.cook = null; delete stove.claim;
-    bump('cooked'); G.addXP(D.recipes[c.r].xp, x, y); puff(x, y, 55, '#ffffff', 6); sfx('plate'); emit('plated', c.r);
+    bump('cooked'); mastered(c.r); G.addXP(D.recipes[c.r].xp, x, y); puff(x, y, 55, '#ffffff', 6); sfx('plate'); emit('plated', c.r);
     return true;
   };
   function tossDish(it) { if (it.cook) { it.cook = null; } if (it.dish) it.dish = null; delete it.claim; bump('cleaned'); sfx('clean'); }
@@ -580,6 +583,50 @@ DH.Game = (() => {
     if (cash) { S.cash += cash; bump('earned', cash); res.loot.unshift({ icon: 'cash', name: '$' + cash }); }
     G.save(); return res;
   };
+  function mastered(r) {
+    const was = G.stars(r); G.S.made[r] = (G.S.made[r] || 0) + 1; const s = G.stars(r); if (s === was) return;
+    if (s === D.mastery.length) G.S.brains += 2; sfx('achievement'); toast(s === D.mastery.length ? `You mastered <b>${D.recipes[r].name}</b>! It sells for $${G.price(r)}. +2 brains` : `<b>${D.recipes[r].name}</b> earned star ${s}. It now sells for $${G.price(r)}`, r, 'gold');
+  }
+
+  /* ---------- orders: food taken off the counters in bulk ---------- */
+  const spare = r => items('counter').filter(c => c.dish && c.dish.r === r && !c.dish.bad && c.dish.n - (c.dish.res || 0) > 0); // portions a zombie is already fetching stay put
+  G.portions = r => spare(r).reduce((a, c) => a + c.dish.n - (c.dish.res || 0), 0);
+  G.takePortions = (r, most) => {
+    let left = most; spare(r).forEach(c => { const k = Math.min(left, c.dish.n - (c.dish.res || 0)); c.dish.n -= k; left -= k; if (c.dish.n <= 0) c.dish = null; }); return most - left;
+  };
+  // add food that is not from a stove to the pile waiting for a choice (S.loot)
+  G.gainDish = (r, n) => { const had = G.S.loot.find(l => l.r === r); if (had) had.n += n; else G.S.loot.push({ r, n }); };
+  // times are real ones, so a job also runs while the game is closed. The clamps stop a changed clock from freezing the board
+  const HOUR = 36e5;
+  G.caterTick = () => {
+    const S = G.S, K = S.cater, c = D.catering, now = Date.now(), o = K.order; if (S.level < c.lvl) return;
+    if (o) {
+      o.until = Math.min(Number(o.until) || 0, now + c.hours * HOUR);
+      if (now >= o.until) { // late: what was sent is still paid for
+        const cash = Math.round(o.cash * o.have / o.n * c.late); K.order = null; if (cash) G.addCash(cash); toast(cash ? `Catering ran out of time. ${o.who} paid $${cash} for the ${o.have} portions you sent.` : `Catering ran out of time for ${o.who}.`, 'clock', 'bad'); G.save();
+      }
+    }
+    K.next = Math.min(K.next, now + c.renew * HOUR); if (now < K.next) return;
+    const l = Object.keys(D.recipes).filter(r => G.known(r) && !D.recipes[r].ingr).sort((a, b) => D.recipes[b].lvl - D.recipes[a].lvl).slice(0, 5), who = c.who.slice();
+    K.offers = c.sizes.map((b, i) => { const r = l.splice(Math.floor(Math.random() * l.length), 1)[0], R = D.recipes[r], n = Math.ceil(R.serv * b / 5) * 5; return { r, n, who: who.splice(Math.floor(Math.random() * who.length), 1)[0], cash: Math.round(n * G.price(r) * c.pay / 10) * 10, xp: Math.round(R.xp * b / 2), brains: c.brains[i] }; });
+    K.next = now + c.renew * HOUR; G.save();
+  };
+  G.caterTake = i => { G.caterTick(); const K = G.S.cater, o = K.offers[i]; if (!o || K.order) return false; K.offers.splice(i, 1); K.order = Object.assign({}, o, { have: 0, until: Date.now() + D.catering.hours * HOUR }); sfx('unlock'); G.save(); return true; };
+  // sends what is on the counters. Returns { sent, done }, or null when there is nothing to send
+  G.caterSend = () => {
+    G.caterTick(); const o = G.S.cater.order; if (!o) return null; const sent = G.takePortions(o.r, o.n - o.have); if (!sent) return null; o.have += sent; const done = o.have >= o.n ? o : null;
+    if (done) { G.S.cater.order = null; G.S.brains += o.brains; bump('catered'); G.addCash(o.cash); G.addXP(o.xp); sfx('achievement'); } else sfx('plate'); G.save(); return { sent, done };
+  };
+  // a friend's order. The net code takes the food, asks the server, then pays or gives it back
+  G.favourPay = r => ({ cash: Math.round(D.favour.n * G.price(r) * D.favour.pay), xp: Math.round(D.recipes[r].xp / 2) });
+  G.favourDone = r => { const p = G.favourPay(r); bump('favours'); G.addCash(p.cash); G.addXP(p.xp); sfx('coin'); G.save(); return p; };
+  G.canAsk = (r, lvl) => !!D.recipes[r] && D.recipes[r].lvl <= Math.min(lvl, G.S.level + D.learnEarly);
+  // tips for looking in on a friend: once per friend every 20 hours, and the first visit of the day adds a brain
+  const recent = o => { const now = Date.now(); for (const k in o) if (o[k] > now || now - o[k] >= 20 * HOUR) delete o[k]; return o; };
+  G.asked = code => !!recent(G.S.asked)[code];
+  G.visitTip = f => { const v = recent(G.S.visits), n = Object.keys(v).length; return v[f.code] || n >= D.favour.tips ? null : { cash: 25 + 20 * Math.min(f.level, G.S.level), brains: n ? 0 : 1 }; };
+  G.takeTip = f => { const t = G.visitTip(f); if (!t) return null; G.S.visits[f.code] = Date.now(); G.S.brains += t.brains; bump('visits'); G.addCash(t.cash); sfx('coin'); G.save(); return t; };
+
   /* stolen dishes: serve the portions, give them up to learn the recipe for good, or keep them in a fridge and decide later.
      `from` is the list the dish is in: 'loot' (just stolen) or 'fridge' */
   G.learnLevel = r => Math.max(1, D.recipes[r].lvl - D.learnEarly);
@@ -610,9 +657,10 @@ DH.Game = (() => {
   function checkAch() { D.achievements.forEach(a => { const n = G.S.ach[a.id] || 0; if (n < a.tiers.length && a.v(G.S) >= a.tiers[n]) { G.S.ach[a.id] = n + 1; const b = 1 + n * 2; G.S.brains += b; sfx('achievement'); emit('achievement', { a, tier: n + 1, brains: b }); } }); }
 
   /* ---------- main tick ---------- */
-  let achT = 0, incT = 0, saveT = 0, hunterT = 100;
+  let caterT = 0, achT = 0, incT = 0, saveT = 0, hunterT = 100;
   G.update = dt => {
     const S = G.S; S.time += dt; if (G.gridDirty) rebuild();
+    if ((caterT -= dt) <= 0) { caterT = 2; G.caterTick(); }
     if (G.rush > 0) G.rush -= dt;
     const ns = seats().length;
     if (S.open && (G.spawnT -= dt) <= 0) {

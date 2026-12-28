@@ -6,7 +6,7 @@ window.DH = window.DH || {};
 DH.Net = (() => {
   const URL = 'https://caxwwczsgdgreyjibszh.supabase.co', KEY = 'sb_publishable_WnUMX3lmv7tkYC9TTmdsag_yxq2C4mZ', STORE = 'deadhungry.online.v1';
   const G = DH.Game, D = DH.Data, DOOR = 3, MAX = 12, DAY = 72000;
-  const N = { MAX, cafes: {}, busy: false, error: '', onchange() { }, onraided() { } };
+  const N = { MAX, cafes: {}, busy: false, error: '', orders: null, onchange() { }, onraided() { }, onorders() { }, onback() { } }; // orders stays null until the database can take them
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), int = (v, a, b) => clamp(Math.round(typeof v === 'number' ? v : 0) || 0, a, b);
 
   /* ---------- connection ---------- */
@@ -89,6 +89,21 @@ DH.Net = (() => {
     const r = l.slice(-20).map(o => ({ name: G.cleanName(o.name), won: o.won === true, n: int(o.portions, 0, 999) }));
     S.raidSeen = String(l[l.length - 1].at); S.raidLog = [...r.slice().reverse(), ...S.raidLog].slice(0, 8); G.save(); N.onraided(r);
   }
+  // food orders: what friends want from you, and what came back for you. Food is saved here before the server is told it arrived, so it can neither vanish nor arrive twice
+  const settled = new Set(); let filling = false; // orders already answered, so a list that was on its way cannot bring them back
+  const foodBack = r => { G.S.sending = null; G.gainDish(r, D.favour.n); if (G.findCounter(r)) G.serveLoot(r); else { G.save(); N.onback(); } };
+  async function orders(S) {
+    if (S.sending && !filling) { // the game closed in the middle of a delivery: ask the server how it ended
+      const q = S.sending; filling = true; try { const ok = await rpc('order_fill', { p_slot: G.slot, p_id: q.id }) === true; settled.add(q.id); S.sending = null; if (ok) G.favourDone(q.r); else foodBack(q.r); } catch (e) { if (e.status !== 404) throw e; } finally { filling = false; }
+    }
+    let o; try { o = await rpc('order_list', { p_slot: G.slot }); } catch (e) { if (e.status !== 404) throw e; N.orders = null; return; }
+    const old = N.orders, list = l => (Array.isArray(l) ? l : []).filter(q => q && typeof q.id === 'string' && has(D.recipes, q.recipe)).slice(0, 20).map(q => ({ id: q.id, name: G.cleanName(q.name), r: q.recipe, done: q.done === true })), mine = list(o && o.mine), todo = list(o && o.todo).filter(q => !settled.has(q.id)), got = mine.filter(q => q.done), fresh = got.filter(q => !S.gotOrders.includes(q.id));
+    fresh.forEach(q => { G.gainDish(q.r, D.favour.n); S.gotOrders.push(q.id); }); S.gotOrders = S.gotOrders.slice(-60);
+    N.orders = { todo, mine: mine.filter(q => !q.done) }; const kept = !fresh.length || G.save(); N.onorders(todo.filter(q => !old || !old.todo.some(p => p.id === q.id)), fresh);
+    const junk = (o && Array.isArray(o.todo) ? o.todo : []).filter(q => q && typeof q.id === 'string' && !has(D.recipes, q.recipe)).slice(0, 12); // nobody can see or cook these, so do not let them fill the list
+    for (const q of junk) await rpc('order_decline', { p_slot: G.slot, p_id: q.id });
+    if (got.length && kept) await rpc('order_take', { p_slot: G.slot, p_ids: got.map(q => q.id) });
+  }
   async function load(S, codes) {
     if (!codes.length) return []; const l = (await rpc('cafe_get', { p_slot: G.slot, p_codes: codes })) || [];
     codes.forEach(c => { N.cafes[c] = null; });
@@ -96,10 +111,10 @@ DH.Net = (() => {
       r.mine = c.mine === true; const f = S.friends.find(f => f.code === c.code); if (f) { f.name = r.name; f.level = r.level; } const st = S.rivals[r.id]; if (st || c.wait > 0) (S.rivals[r.id] = st || { cd: 0, wins: 0 }).cd = int(c.wait, 0, DAY); });
     return l;
   }
-  N.join = () => run(async () => { const S = G.S; sent = ''; await upload(S); S.online = true; G.save(); await load(S, S.friends.map(f => f.code)); });
-  N.leave = () => run(async () => { const S = G.S; await rpc('cafe_delete', { p_slot: G.slot }); S.online = false; S.code = ''; sent = ''; G.save(); });
+  N.join = () => run(async () => { const S = G.S; sent = ''; await upload(S); S.online = true; G.save(); await load(S, S.friends.map(f => f.code)); await orders(S); });
+  N.leave = () => run(async () => { const S = G.S; await orders(S).catch(() => { }); await rpc('cafe_delete', { p_slot: G.slot }); S.online = false; S.code = ''; sent = ''; N.orders = null; G.save(); });
   N.newCode = () => run(async () => { const S = G.S, c = code(await rpc('cafe_newcode', { p_slot: G.slot })); if (c.length === 8) { S.code = c; G.save(); } else { sent = ''; await upload(S); } });
-  N.refresh = () => run(async () => { const S = G.S; if (S.online) { await upload(S); await load(S, S.friends.map(f => f.code)); } });
+  N.refresh = () => run(async () => { const S = G.S; if (S.online) { await upload(S); await load(S, S.friends.map(f => f.code)); await orders(S); } });
   N.add = text => run(async () => {
     const S = G.S, c = code(text); if (c.length !== 8) return 'A friend code has 8 letters and numbers, like 1A2B-3C4D.'; if (c === S.code) return 'That is your own code!';
     if (S.friends.some(f => f.code === c)) return 'You already have that friend.'; if (S.friends.length >= MAX) return `You can have ${MAX} friends. Remove one first.`;
@@ -107,6 +122,23 @@ DH.Net = (() => {
     const r = N.cafes[c]; S.friends.push({ code: c, name: r.name, level: r.level }); G.save();
   });
   N.remove = c => { const S = G.S; S.friends = S.friends.filter(f => f.code !== c); delete N.cafes[c]; delete S.rivals['f_' + c]; G.save(); N.onchange(); };
+  N.ask = (c, r) => run(async () => {
+    const S = G.S, f = N.cafes[c]; if (!f || !G.canAsk(r, f.level)) return 'You cannot ask for that dish.'; if (G.asked(c)) return 'You already asked them today.';
+    const go = () => rpc('order_ask', { p_slot: G.slot, p_code: c, p_recipe: r }); await upload(S); let o = await go(); if (o.error === 'offline') { sent = ''; await upload(S); o = await go(); }
+    if (o.error === 'wait') S.asked[c] = Date.now() - 72e6 + int(o.wait, 1, DAY) * 1000; else if (!o.error) S.asked[c] = Date.now(); G.save();
+    if (o.error) return { wait: 'You already asked them today.', gone: 'That café is not online any more.', own: 'That is your own café!', full: 'They have too many orders waiting. Try later.', limit: 'That is enough orders for one day.' }[o.error] || 'You cannot ask them right now.';
+    await orders(S).catch(() => { }); // it was sent. The list catches up later
+  });
+  const drop = id => { settled.add(id); if (N.orders) N.orders.todo = N.orders.todo.filter(q => q.id !== id); };
+  N.fill = id => {
+    let paid = null; return run(async () => {
+      const S = G.S, q = N.orders && N.orders.todo.find(q => q.id === id), n = D.favour.n; if (!q) return 'That order is gone.'; if (filling || S.sending) return 'Still working on it...'; if (G.portions(q.r) < n) return `You need ${n} portions of ${D.recipes[q.r].name} on your counters.`;
+      filling = true; G.takePortions(q.r, n); S.sending = { id, r: q.r }; G.save(); let ok = null, bad; for (let i = 0; i < 3 && ok === null; i++) { try { ok = await rpc('order_fill', { p_slot: G.slot, p_id: id }) === true; } catch (e) { bad = e; if (e.status) break; await new Promise(r => setTimeout(r, 1200)); } } // asking again is safe: the server remembers who filled it
+      filling = false; if (ok) { drop(id); S.sending = null; paid = G.favourDone(q.r); return; }
+      foodBack(q.r); if (ok === null) throw bad; drop(id); return 'That order is gone. You kept the food.';
+    }).then(error => ({ error, paid }));
+  };
+  N.decline = id => run(async () => { await rpc('order_decline', { p_slot: G.slot, p_id: id }); drop(id); });
   // resolves to { id, rival } or { error }
   N.start = async c => {
     let out = null; const m = await run(async () => {
@@ -121,6 +153,6 @@ DH.Net = (() => {
   N.finish = async (id, won, portions) => { for (let i = 0; i < 3; i++) { try { return await rpc('raid_finish', { p_id: id, p_won: won, p_portions: portions }); } catch (e) { await new Promise(r => setTimeout(r, 4000)); } } };
   N.forget = async slot => { try { const s = read(); if (s) await Promise.race([token().then(t => post('/rest/v1/rpc/cafe_delete', { p_slot: slot }, t, true)), new Promise(r => setTimeout(r, 3000))]); } catch (e) { /* the next cafe in this slot replaces it */ } };
   // quiet background update
-  N.sync = async () => { const S = G.S; if (!S || !S.online || N.busy) return; try { await upload(S); await inbox(S); } catch (e) { console.warn('online', e.message); } };
+  N.sync = async () => { const S = G.S; if (!S || !S.online || N.busy) return; try { await upload(S); await inbox(S); await orders(S); if (!N.busy) N.onchange(); } catch (e) { console.warn('online', e.message); } };
   return N;
 })();
