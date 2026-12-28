@@ -1,0 +1,126 @@
+/* DEAD HUNGRY - online friends. Shares a small copy of your cafe and fetches copies of friends' cafes to raid.
+   The key below is Supabase's public key and is meant to be visible; supabase/setup.sql decides what it can do.
+   Everything that comes back was written by another player, so clean() rebuilds it from known values before it is used.
+   The game must keep working when any call here fails. */
+window.DH = window.DH || {};
+DH.Net = (() => {
+  const URL = 'https://caxwwczsgdgreyjibszh.supabase.co', KEY = 'sb_publishable_WnUMX3lmv7tkYC9TTmdsag_yxq2C4mZ', STORE = 'deadhungry.online.v1';
+  const G = DH.Game, D = DH.Data, DOOR = 3, MAX = 12, DAY = 72000;
+  const N = { MAX, cafes: {}, busy: false, error: '', onchange() { }, onraided() { } };
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), has = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k), int = (v, a, b) => clamp(Math.round(typeof v === 'number' ? v : 0) || 0, a, b);
+
+  /* ---------- connection ---------- */
+  async function post(path, body, token, keepalive) {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 12000);
+    try {
+      const r = await fetch(URL + path, { method: 'POST', keepalive: !!keepalive, signal: stop.signal, headers: { apikey: KEY, 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) }, body: JSON.stringify(body) });
+      const s = await r.text(); let o = null; try { o = s ? JSON.parse(s) : null; } catch (e) { /* not JSON */ }
+      if (!r.ok) throw Object.assign(new Error((o && (o.message || o.msg || o.error_description)) || 'HTTP ' + r.status), { status: r.status }); return o;
+    } finally { clearTimeout(t); }
+  }
+  const read = () => { try { return JSON.parse(localStorage.getItem(STORE)); } catch (e) { return null; } };
+  const keep = o => { const s = { access: o.access_token, refresh: o.refresh_token, until: Date.now() + (o.expires_in || 3600) * 1000 }; localStorage.setItem(STORE, JSON.stringify(s)); return s; };
+  // one hidden guest account per browser. Losing it means a new friend code, so it is only replaced when the server says it is gone
+  async function login(old) {
+    const s = read(); if (s && s.access && s.access !== old && s.until > Date.now() + 60000) return s.access;
+    if (s && s.refresh) {
+      try { return keep(await post('/auth/v1/token?grant_type=refresh_token', { refresh_token: s.refresh })).access; } catch (e) {
+        if (e.status !== 400 && e.status !== 403) throw e;
+        const n = read(); if (n && n.refresh !== s.refresh) return n.access; // another tab got there first
+      }
+    }
+    return keep(await post('/auth/v1/signup', { data: {} })).access;
+  }
+  let logging = null; // calls made at the same moment share one sign-in, also between tabs
+  const token = old => logging || (logging = (navigator.locks ? navigator.locks.request(STORE, () => login(old)) : login(old)).finally(() => { logging = null; }));
+  async function rpc(name, args) {
+    const t = await token(); try { return await post('/rest/v1/rpc/' + name, args, t); } catch (e) { if (e.status !== 401) throw e; return post('/rest/v1/rpc/' + name, args, await token(t)); }
+  }
+
+  /* ---------- your cafe, as others see it ---------- */
+  const full = z => G.power(Object.assign({}, z, { e: 100 }));
+  N.snapshot = S => ({
+    v: 1, exp: S.exp, floor: S.floor, wall: S.wall, win: S.window,
+    items: S.items.slice(0, 225).map(i => i.dish && !i.dish.bad && i.dish.n > 0 ? [i.type, i.x, i.y, i.rot, i.dish.r, Math.min(40, i.dish.n)] : [i.type, i.x, i.y, i.rot]),
+    staff: [...S.staff].sort((a, b) => full(b) - full(a)).slice(0, 6).map(z => ({ n: z.name, c: z.cls, p: Math.round(full(z)), l: z.look }))
+  });
+
+  /* ---------- someone else's cafe: trust nothing ---------- */
+  function cleanLook(l, cls) {
+    const b = DH.Chars ? DH.Chars.randomLook(has(D.monsters, cls) ? cls : 'local', () => .4) : {}; if (!l || typeof l !== 'object') return b;
+    const lim = { build: [.8, 1.3], seed: [0, 1000], scar: [0, 1] };
+    for (const k in b) {
+      if (!has(l, k) || k === 'skinTone') continue; const v = l[k];
+      if (typeof b[k] === 'number') { if (Number.isFinite(v)) b[k] = clamp(v, ...(lim[k] || [0, 1])); } else if (typeof b[k] === 'boolean') b[k] = v === true;
+      else if (v === null || typeof v === 'string' && /^#?\w{1,24}$/.test(v)) b[k] = v;
+    }
+    return b;
+  }
+  N.clean = d => {
+    d = d && typeof d === 'object' ? d : {}; const exp = int(d.exp, 0, D.expansions.length - 1), { w, h } = D.expansions[exp], pick = (t, k, or) => has(t, k) ? k : or, taken = {};
+    const items = (Array.isArray(d.items) ? d.items : []).slice(0, 225).map(i => {
+      if (!Array.isArray(i) || !has(D.furniture, i[0])) return null; const f = D.furniture[i[0]], x = int(i[1], 0, w - 1), y = int(i[2], 0, h - 1), key = [x, y, !!f.flat] + '';
+      if (taken[key] || (!f.flat && x === w - 1 && y === DOOR)) return null; taken[key] = 1;
+      return { type: i[0], x, y, rot: int(i[3], 0, 3), cat: f.cat, flat: !!f.flat, dish: f.cat === 'counter' && has(D.recipes, i[4]) && typeof i[5] === 'number' && i[5] > 0 ? { r: i[4], n: int(i[5], 1, 40) } : null };
+    }).filter(Boolean);
+    const staff = (Array.isArray(d.staff) ? d.staff : []).filter(z => z && typeof z === 'object').slice(0, 6).map(z => { const c = pick(D.classes, z.c, 'shambler'); return { name: G.cleanName(z.n), cls: c, pw: int(z.p, 4, 130), look: cleanLook(z.l, c) }; }).sort((a, b) => b.pw - a.pw);
+    if (!staff.length) staff.push({ name: 'Night Shift', cls: 'shambler', pw: 10, look: cleanLook(null, 'shambler') });
+    return { w, h, door: DOOR, floor: pick(D.floors, d.floor, 'cracked'), wall: pick(D.walls, d.wall, 'rundown'), win: pick(D.windows, d.win, 'boarded'), sign: '#7be04a', zeds: true, items, staff, stove: (items.find(i => i.cat === 'stove') || {}).type };
+  };
+  // pay follows the best normal rival both players could raid, and shrinks for badly defended cafes
+  N.rival = c => {
+    const room = N.clean(c.data), level = int(c.level, 1, 999), def = room.staff.reduce((a, z) => a + z.pw, 0), t = D.rivals.filter(r => r.lvl <= Math.min(level, G.S.level)).pop() || D.rivals[0], m = clamp(def / t.def, .2, 1) * .9;
+    return { id: 'f_' + c.code, code: c.code, friend: true, name: G.cleanName(c.name), level, lvl: 1, def, cash: t.cash.map(v => Math.round(v * m)), xp: Math.round(t.xp * m), cd: DAY, rec: t.rec, ingr: [t.ingr[0]], rareP: 0, room };
+  };
+
+  /* ---------- actions. Each returns '' when it worked, else a message for the player ---------- */
+  const say = e => navigator.onLine === false || !e.status ? 'No connection. Try again in a moment.' : e.status === 429 ? 'Too many tries. Wait a minute.' : e.status === 404 ? 'Online cafes are not set up yet.' : 'The online service had a problem. Try again soon.';
+  const run = async f => { if (N.busy) return 'Still working on it...'; N.busy = true; N.onchange(); let m; try { m = (await f()) || ''; } catch (e) { console.warn('online', e.message); m = say(e); } N.busy = false; N.onchange(); return m; };
+  const code = s => String(s || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+  N.show = c => c.slice(0, 4) + '-' + c.slice(4);
+  let sent = '';
+  async function upload(S) {
+    const d = N.snapshot(S), s = JSON.stringify([S.name, S.level, d]); if (s === sent) return;
+    const o = await rpc('cafe_save', { p_slot: G.slot, p_name: S.name, p_level: S.level, p_data: d }); sent = s;
+    const c = code(o.code); if (c.length !== 8) throw new Error('bad code'); if (!S.raidSeen) S.raidSeen = String(o.now); if (S.code !== c) { S.code = c; G.save(); }
+  }
+  async function inbox(S) {
+    const l = await rpc('raid_inbox', { p_slot: G.slot, p_after: S.raidSeen }); if (!Array.isArray(l) || !l.length) return;
+    const r = l.slice(-20).map(o => ({ name: G.cleanName(o.name), won: o.won === true, n: int(o.portions, 0, 999) }));
+    S.raidSeen = String(l[l.length - 1].at); S.raidLog = [...r.slice().reverse(), ...S.raidLog].slice(0, 8); G.save(); N.onraided(r);
+  }
+  async function load(S, codes) {
+    if (!codes.length) return []; const l = (await rpc('cafe_get', { p_slot: G.slot, p_codes: codes })) || [];
+    codes.forEach(c => { N.cafes[c] = null; });
+    l.forEach(c => { if (!codes.includes(c.code)) return; let r; try { r = N.rival(c); } catch (e) { return; } N.cafes[c.code] = r; // one broken cafe must not hide the others
+      r.mine = c.mine === true; const f = S.friends.find(f => f.code === c.code); if (f) { f.name = r.name; f.level = r.level; } const st = S.rivals[r.id]; if (st || c.wait > 0) (S.rivals[r.id] = st || { cd: 0, wins: 0 }).cd = int(c.wait, 0, DAY); });
+    return l;
+  }
+  N.join = () => run(async () => { const S = G.S; sent = ''; await upload(S); S.online = true; G.save(); await load(S, S.friends.map(f => f.code)); });
+  N.leave = () => run(async () => { const S = G.S; await rpc('cafe_delete', { p_slot: G.slot }); S.online = false; S.code = ''; sent = ''; G.save(); });
+  N.newCode = () => run(async () => { const S = G.S, c = code(await rpc('cafe_newcode', { p_slot: G.slot })); if (c.length === 8) { S.code = c; G.save(); } else { sent = ''; await upload(S); } });
+  N.refresh = () => run(async () => { const S = G.S; if (S.online) { await upload(S); await load(S, S.friends.map(f => f.code)); } });
+  N.add = text => run(async () => {
+    const S = G.S, c = code(text); if (c.length !== 8) return 'A friend code has 8 letters and numbers, like 1A2B-3C4D.'; if (c === S.code) return 'That is your own code!';
+    if (S.friends.some(f => f.code === c)) return 'You already have that friend.'; if (S.friends.length >= MAX) return `You can have ${MAX} friends. Remove one first.`;
+    if (!(await load(S, [c])).length) return 'No café has that code. Check it with your friend.'; if (N.cafes[c].mine) return 'That is one of your own cafés!';
+    const r = N.cafes[c]; S.friends.push({ code: c, name: r.name, level: r.level }); G.save();
+  });
+  N.remove = c => { const S = G.S; S.friends = S.friends.filter(f => f.code !== c); delete N.cafes[c]; delete S.rivals['f_' + c]; G.save(); N.onchange(); };
+  // resolves to { id, rival } or { error }
+  N.start = async c => {
+    let out = null; const m = await run(async () => {
+      const S = G.S; await upload(S); let o = await rpc('raid_start', { p_slot: G.slot, p_code: c });
+      if (o.error === 'offline') { sent = ''; await upload(S); o = await rpc('raid_start', { p_slot: G.slot, p_code: c }); }
+      if (o.error === 'wait') { (S.rivals['f_' + c] = S.rivals['f_' + c] || { cd: 0, wins: 0 }).cd = int(o.wait, 1, DAY); return 'You already raided them today.'; }
+      if (o.error) return { gone: 'That café is not online any more.', own: 'That is your own café!', limit: 'That is enough raiding for one day.' }[o.error] || 'You cannot raid them right now.';
+      out = { id: o.id, rival: N.cafes[c] = N.rival(o.cafe) };
+    });
+    return out || { error: m };
+  };
+  N.finish = async (id, won, portions) => { for (let i = 0; i < 3; i++) { try { return await rpc('raid_finish', { p_id: id, p_won: won, p_portions: portions }); } catch (e) { await new Promise(r => setTimeout(r, 4000)); } } };
+  N.forget = async slot => { try { const s = read(); if (s) await Promise.race([token().then(t => post('/rest/v1/rpc/cafe_delete', { p_slot: slot }, t, true)), new Promise(r => setTimeout(r, 3000))]); } catch (e) { /* the next cafe in this slot replaces it */ } };
+  // quiet background update
+  N.sync = async () => { const S = G.S; if (!S || !S.online || N.busy) return; try { await upload(S); await inbox(S); } catch (e) { console.warn('online', e.message); } };
+  return N;
+})();

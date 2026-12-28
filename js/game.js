@@ -23,7 +23,7 @@ DH.Game = (() => {
     const S = {
       v: 1, cash: 500, brains: 5, xp: 0, level: 1, rep: 22, exp: 0, floor: 'cracked', wall: 'rundown', owned: { cracked: 1, rundown: 1 },
       items: [it('stove_rusty', 1, 0, 1), it('counter_wood', 3, 0, 1), it('table_crate', 2, 3, 0), it('chair_crate', 1, 3, 0), it('table_crate', 3, 5, 0), it('chair_crate', 2, 5, 0), it('plant_dead', 0, 6, 0)],
-      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0,
+      staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0, online: false, code: '', friends: [], raidSeen: '', raidLog: [],
       set: { sfx: true, music: true, speed: 1, goals: true, pops: true }, time: 0, last: Date.now(), seen: {}
     };
     const look = DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook('local', Math.random) : { type: 'local' };
@@ -38,7 +38,7 @@ DH.Game = (() => {
      Never rename SAVE or slotKey: players would lose their games.
      New fields: add them to fresh(); older saves pick up the default in upgrade().
      Changed or renamed fields: add MIGRATE[n] turning version n into n + 1 and raise VERSION. */
-  G.cleanName = n => String(n || '').replace(/[^\p{L}\p{N} '!.,-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Dead Hungry';
+  G.cleanName = n => (typeof n === 'string' ? n : '').replace(/[^\p{L}\p{N} '!.,-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Dead Hungry';
   G.rename = n => { G.S.name = G.cleanName(n); sfx('unlock'); G.save(); return G.S.name; };
   const VERSION = 1, MIGRATE = {};
   const parse = k => { try { const o = JSON.parse(localStorage.getItem(k)); return o && o.v >= 1 && Array.isArray(o.items) && Array.isArray(o.staff) ? o : null; } catch (e) { return null; } };
@@ -54,12 +54,15 @@ DH.Game = (() => {
     if (!D.floors[o.floor]) o.floor = 'cracked'; if (!D.walls[o.wall]) o.wall = 'rundown'; if (!D.windows[o.window]) o.window = 'boarded';
     ['loot', 'fridge'].forEach(k => { o[k] = (Array.isArray(o[k]) ? o[k] : []).filter(d => d && D.recipes[d.r] && d.n > 0); });
     o.items = o.items.filter(i => D.furniture[i.type]); o.name = G.cleanName(o.name);
+    const codes = new Set(); o.friends = (Array.isArray(o.friends) ? o.friends : []).filter(f => f && /^[0-9A-F]{8}$/.test(f.code) && !codes.has(f.code) && codes.add(f.code)).map(f => ({ code: f.code, name: G.cleanName(f.name), level: Math.max(1, Math.round(Number(f.level)) || 1) }));
+    if (!/^[0-9A-F]{8}$/.test(o.code)) o.code = ''; o.online = o.online === true && !!o.code; o.raidSeen = typeof o.raidSeen === 'string' ? o.raidSeen : '';
+    o.raidLog = (Array.isArray(o.raidLog) ? o.raidLog : []).filter(r => r).slice(0, 8).map(r => ({ name: G.cleanName(r.name), won: !!r.won, n: Number(r.n) || 0 }));
     o.crypt = (Array.isArray(o.crypt) ? o.crypt : []).filter(z => z && D.monsters[z.cls]);
     o.items.forEach(i => { if (i.cook && !D.recipes[i.cook.r]) i.cook = null; if (i.dish) { if (!D.recipes[i.dish.r]) i.dish = null; else i.dish.res = 0; } });
     [...o.staff, ...o.crypt].forEach(z => { if (!D.classes[z.cls]) z.cls = 'shambler'; if (!D.roles[z.role]) z.role = 'auto'; ['spd', 'str', 'en'].forEach(k => { z[k] = Number(z[k]) || 3; }); ['up', 'away', 'hunger'].forEach(k => { z[k] = Number(z[k]) || 0; }); if (!(z.e >= 0)) z.e = 100; });
     return o;
   }
-  G.slots = () => Array.from({ length: G.SLOTS }, (_, i) => { const o = readSlot(i + 1); return { n: i + 1, used: !!o, name: o ? G.cleanName(o.name) : '', level: o ? Number(o.level) || 1 : 0, cash: o ? Number(o.cash) || 0 : 0, staff: o && o.staff ? o.staff.length : 0, last: o ? Number(o.last) || 0 : 0 }; });
+  G.slots = () => Array.from({ length: G.SLOTS }, (_, i) => { const o = readSlot(i + 1); return { n: i + 1, used: !!o, online: !!(o && o.online), name: o ? G.cleanName(o.name) : '', level: o ? Number(o.level) || 1 : 0, cash: o ? Number(o.cash) || 0 : 0, staff: o && o.staff ? o.staff.length : 0, last: o ? Number(o.last) || 0 : 0 }; });
   G.deleteSlot = n => { try { localStorage.removeItem(slotKey(n)); localStorage.removeItem(slotKey(n) + '.bak'); } catch (e) { /* storage may be blocked */ } };
   // true when the save was really written. Failures are reported once, or every time when loud
   G.save = loud => {
@@ -551,7 +554,7 @@ DH.Game = (() => {
   // called when the fight starts: raiders leave the restaurant
   G.raidStart = (r, team) => {
     const st = G.S.rivals[r.id] = G.S.rivals[r.id] || { cd: 0, wins: 0 };
-    team.forEach(z => { endTask(z, true); wake(z); z.foe = null; z.away = r.rec; }); st.cd = r.cd * .5; bump('raids'); G.save();
+    team.forEach(z => { endTask(z, true); wake(z); z.foe = null; z.away = r.rec; }); st.cd = r.friend ? r.cd : r.cd * .5; bump('raids'); G.save();
   };
   // called with DH.Raid's result: pays out and sets recovery times
   G.raidEnd = (r, team, out) => {
@@ -562,7 +565,7 @@ DH.Game = (() => {
       z.away = (o.ko ? r.rec * 2 : r.rec * .4) * (1 - Math.min(.4, z.en * .025)); if (o.ko) { z.e = 5; res.loot.push({ icon: 'zzz', name: z.name + ' was knocked out' }); }
       else if (win && Math.random() < .25) { z.str = Math.min(20, z.str + 1); res.loot.push({ icon: 'muscle', name: z.name + ' got stronger!' }); }
     });
-    let cash = Math.round(out.cash || 0); st.cd = r.cd * (win ? 1 : .5);
+    let cash = Math.round(out.cash || 0); st.cd = r.friend ? st.cd : r.cd * (win ? 1 : .5);
     // stolen food waits in S.loot (saved) until the player serves or learns each dish
     (out.stolen || []).forEach(d => {
       if (!D.recipes[d.r] || !(d.n > 0)) return; const had = S.loot.find(l => l.r === d.r);
@@ -571,8 +574,8 @@ DH.Game = (() => {
     if (win) {
       st.wins++; bump('raidsWon'); cash += Math.round(rnd(r.cash[0], r.cash[1])); res.xp = r.xp;
       const g = {}; r.ingr.forEach(i => { g[i] = (g[i] || 0) + 1 + Math.floor(rnd(2)); }); for (const k in g) { S.ingr[k] = (S.ingr[k] || 0) + g[k]; res.loot.push({ icon: k, name: g[k] + 'x ' + D.ingredients[k].name }); }
-      if (st.wins === 1 || Math.random() < .3) { S.brains += 2; res.loot.push({ icon: 'brain', name: '2 Brains' }); }
-      if (Math.random() < r.rareP + (st.wins === 3 ? 1 : 0)) { S.inv[r.rare] = (S.inv[r.rare] || 0) + 1; res.loot.push({ furn: r.rare, name: 'RARE: ' + D.furniture[r.rare].name }); }
+      if (!r.friend && (st.wins === 1 || Math.random() < .3)) { S.brains += 2; res.loot.push({ icon: 'brain', name: '2 Brains' }); }
+      if (r.rare && Math.random() < r.rareP + (st.wins === 3 ? 1 : 0)) { S.inv[r.rare] = (S.inv[r.rare] || 0) + 1; res.loot.push({ furn: r.rare, name: 'RARE: ' + D.furniture[r.rare].name }); }
     }
     if (cash) { S.cash += cash; bump('earned', cash); res.loot.unshift({ icon: 'cash', name: '$' + cash }); }
     G.save(); return res;

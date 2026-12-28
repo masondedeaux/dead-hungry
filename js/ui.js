@@ -14,7 +14,10 @@ DH.UI = (() => {
   const lootImg = l => l.furn ? furnImg(l.furn) : l.look ? `<img class="fi" alt="" src="${canvasUrl('L' + l.look, 100, g => C.portrait(g, C.randomLook(l.look, () => .4), false, 96, .5, 'happy'))}">` : l.building ? `<img class="fi" alt="" src="${canvasUrl('B' + l.building, 100, g => DH.MapArt.drawBuilding(g, l.building, 98, 1, {}))}">` : ic(l.icon, 56);
   const btn = (a, label, cls = '', dis) => `<button class="btn ${cls}" data-a="${a}" ${dis ? 'aria-disabled="true"' : ''}>${label}</button>`;
   const cost = (n, cur = 'cash') => `${ic(cur === 'cash' ? 'cash' : 'brain', 20)}<b>${fmt(n)}</b>`;
-  DH.cafeName = () => G.S && G.S.name;
+  let signName = ''; const Net = DH.Net, longWait = s => s >= 3600 ? Math.ceil(s / 3600) + 'h' : mmss(s);
+  const rivalOf = id => D.rivals.find(r => r.id === id) || (String(id).startsWith('f_') ? Net.cafes[id.slice(2)] : null) || null;
+  const homeImg = (name, s) => canvasUrl('H' + name, s, g => { signName = name; DH.MapArt.drawBuilding(g, 'home', s - 2, 1, {}); signName = ''; }); // a friend's cafe with their name on the sign
+  DH.cafeName = () => signName || G.S && G.S.name;
   let panel = null, panelArg = null, tab = {}, paused = false, map = null, scene = null;
 
   /* ---------- HUD ---------- */
@@ -80,10 +83,17 @@ DH.UI = (() => {
       const c = D.customers[a.type], cl = D.classes[c.cls], b = (n, i, v) => `<div class="st">${ic(i, 26)}<span>${n}</span><div class="mb"><i style="width:${v * 10}%"></i></div><b>${v}</b></div>`;
       return { title: a.name, icon: 'bite', small: true, body: `<div class="char"><div class="portrait" style="--c:${a.prime ? '#ffd84a' : '#f3c89a'}"><img alt="" src="${face(a)}"><b>${a.prime ? 'Prime ' : ''}${c.name}</b><small>Becomes a ${cl.name}</small></div><div class="cs">${b('Speed', 'shoe', a.st[0])}${b('Strength', 'muscle', a.st[1])}${b('Stamina', 'heart', a.st[2])}<p class="tc">${cl.perk}</p></div></div><div class="acts">${btn('infect', ic('bite', 26) + ' Infect ' + cost(a.cost), 'green big', G.S.cash < a.cost)}${btn('close', 'Let them eat', 'purple')}</div><p class="rd">${G.staffCount()} / ${G.staffCap()} zombie slots used. Biting people upsets the neighbours.</p>` };
     },
-    map() { return { title: 'Rotwood', icon: 'map', full: true, body: '<canvas id="mapc"></canvas><div class="mtip">Tap a rival restaurant to plan a raid</div>' }; },
+    map() { return { title: 'Rotwood', icon: 'map', full: true, body: '<canvas id="mapc"></canvas><div class="mtip">Tap a rival restaurant to plan a raid</div>' + btn('open:friends', ic('staff', 26) + ' Friends', 'purple mfr') }; },
+    friends() {
+      const S = G.S, foot = '<span>Raiders win copies of your food and some cash. You never lose anything.</span>', wait = Net.busy ? '<p class="lead">Connecting...</p>' : '';
+      if (!S.online) return { title: 'Friends', icon: 'staff', back: 'map', small: true, body: `<p class="lead">Go online to raid your friends' cafés, and let them raid yours.</p><p class="lead">Anyone with your friend code can see your café's name, level, layout, food and best zombies. Nothing else is shared, and no email is needed.</p>${wait || `<div class="acts">${btn('netjoin', 'Go online', 'green big')}</div>`}`, foot };
+      const list = S.friends.map(f => { const r = Net.cafes[f.code], st = S.rivals['f_' + f.code] || { cd: 0, wins: 0 }; return `<div class="fcard"><img alt="" src="${homeImg(f.name, 84)}"><div><h3>${f.name}</h3><small>Level ${f.level}${r ? ' &middot; Defence ' + r.def : ''} &middot; Wins ${st.wins}</small>${r === null ? '<small>Not online. Ask for their new code.</small>' : ''}</div><span>${r === null ? '' : !r ? '<div class="btn off sm">...</div>' : st.cd > 0 ? `<div class="btn off sm">${longWait(st.cd)}</div>` : btn('fraid:' + f.code, 'Raid', 'red sm')}${btn('fdel:' + f.code, tab.fdel === f.code ? 'Sure?' : 'Remove', 'purple sm')}</span></div>`; }).join('');
+      return { title: 'Friends', icon: 'staff', back: 'map', body: `<div class="mycode"><span>Your friend code<b>${Net.show(S.code)}</b></span>${btn('fcopy', 'Copy', 'green sm')}</div><div class="nameit"><label for="fcode">Add a friend</label><input id="fcode" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="1A2B-3C4D">${btn('fadd', 'Add', 'green sm', Net.busy)}</div>${wait}${list ? `<div class="flist">${list}</div>` : '<p class="lead">No friends yet. Send someone your code and ask for theirs.</p>'}${S.raidLog.length ? '<h4>Raids on your café</h4>' + S.raidLog.map(l => `<p class="rlog">${raidLine(l)}</p>`).join('') : ''}<div class="acts">${btn('fnew', tab.fnew ? 'Tap again. The old code stops working' : 'New code', 'purple sm')}${btn('netleave', 'Go offline', 'red sm')}</div>`, foot };
+    },
     raid(id) {
-      const S = G.S, r = D.rivals.find(r => r.id === id), st = S.rivals[id] || { cd: 0, wins: 0 }, av = S.staff.filter(z => z.away <= 0 && !z.rage), team = (tab.team || []).map(i => av.find(z => z.id === i)).filter(Boolean), ch = G.raidChance(r, team), lock = S.level < r.lvl; tab.team = team.map(z => z.id);
-      return { title: r.name, icon: 'role_guard', back: 'map', body: `<div class="raidtop"><img alt="" src="${canvasUrl('B' + id, 100, g => DH.MapArt.drawBuilding(g, id, 98, 1, {}))}"><div><p>${r.desc}</p><p>Defence <b>${r.def}</b> &middot; Wins <b>${st.wins}</b></p><div class="need"><span>${ic('cash', 22)}$${r.cash[0]} to $${r.cash[1]}</span>${[...new Set(r.ingr)].map(g => `<span>${ic(g, 22)}</span>`).join('')}<span class="rare">${furnImg(r.rare)} ${st.wins < 3 ? 'on win 3' : 'rare'}</span></div>${lock ? '' : DH.Raid.rivals[id].dishes.filter(d => G.canLearn(d[0])).map(d => `<div class="need"><span class="new">${ic(d[0], 22)}Steal it to learn ${D.recipes[d[0]].name}</span></div>`).join('')}</div></div>${lock ? `<div class="btn off big">${ic('lock', 24)} Unlocks at level ${r.lvl}</div>` : `<h4>Choose up to 6 raiders</h4><div class="team">${av.map(z => `<button class="tm ${tab.team.includes(z.id) ? 'on' : ''}" data-a="team:${id}:${z.id}"><img alt="" src="${face(z)}"><b>${z.name}</b><small>Power ${Math.round(G.power(z))}</small></button>`).join('') || '<p>Everyone is out or out of control.</p>'}</div><div class="chance"><span>Your odds</span><div class="mb big ${ch > .65 ? '' : ch > .4 ? 'y' : 'r'}"><i style="width:${ch * 100}%"></i></div><b>${Math.round(ch * 100)}%</b></div><p class="rd">Beat the boss to win. Steal food off the counters, and pull out if it goes badly. Knocked out zombies take longer to come home.</p><div class="acts">${st.cd > 0 ? `<div class="btn off big">Recovering ${mmss(st.cd)}</div>` : btn('raid:' + id, ic('role_guard', 26) + ' RAID!', 'red big', !team.length)}</div>`}` };
+      const S = G.S, r = rivalOf(id); if (!r) return views.friends();
+      const st = S.rivals[id] || { cd: 0, wins: 0 }, av = S.staff.filter(z => z.away <= 0 && !z.rage), team = (tab.team || []).map(i => av.find(z => z.id === i)).filter(Boolean), ch = G.raidChance(r, team), lock = S.level < r.lvl; tab.team = team.map(z => z.id);
+      return { title: r.name, icon: 'role_guard', back: r.friend ? 'friends' : 'map', body: `<div class="raidtop"><img alt="" src="${r.friend ? homeImg(r.name, 100) : canvasUrl('B' + id, 100, g => DH.MapArt.drawBuilding(g, id, 98, 1, {}))}"><div><p>${r.friend ? `Level ${r.level}. Guarded by ${r.room.staff.map(z => z.name).join(', ')}.` : r.desc}</p><p>Defence <b>${r.def}</b> &middot; Wins <b>${st.wins}</b></p><div class="need"><span>${ic('cash', 22)}$${r.cash[0]} to $${r.cash[1]}</span>${[...new Set(r.ingr)].map(g => `<span>${ic(g, 22)}</span>`).join('')}${r.friend ? '' : `<span class="rare">${furnImg(r.rare)} ${st.wins < 3 ? 'on win 3' : 'rare'}</span>`}</div>${lock ? '' : (r.friend ? r.room.items.filter(i => i.dish).map(i => [i.dish.r]).filter((d, i, l) => l.findIndex(q => q[0] === d[0]) === i) : DH.Raid.rivals[id].dishes).filter(d => G.canLearn(d[0])).map(d => `<div class="need"><span class="new">${ic(d[0], 22)}Steal it to learn ${D.recipes[d[0]].name}</span></div>`).join('')}</div></div>${lock ? `<div class="btn off big">${ic('lock', 24)} Unlocks at level ${r.lvl}</div>` : `<h4>Choose up to 6 raiders</h4><div class="team">${av.map(z => `<button class="tm ${tab.team.includes(z.id) ? 'on' : ''}" data-a="team:${id}:${z.id}"><img alt="" src="${face(z)}"><b>${z.name}</b><small>Power ${Math.round(G.power(z))}</small></button>`).join('') || '<p>Everyone is out or out of control.</p>'}</div><div class="chance"><span>Your odds</span><div class="mb big ${ch > .65 ? '' : ch > .4 ? 'y' : 'r'}"><i style="width:${ch * 100}%"></i></div><b>${Math.round(ch * 100)}%</b></div><p class="rd">Beat the boss to win. Steal food off the counters, and pull out if it goes badly. Knocked out zombies take longer to come home.</p><div class="acts">${st.cd > 0 ? `<div class="btn off big">${r.friend ? 'Raid again in ' + longWait(st.cd) : 'Recovering ' + mmss(st.cd)}</div>` : btn('raid:' + id, ic('role_guard', 26) + (Net.busy && r.friend ? ' Connecting...' : ' RAID!'), 'red big', !team.length || r.friend && Net.busy)}</div>`}` };
     },
     shop() {
       const S = G.S, cur = tab.shop || 'upgrades'; let b;
@@ -107,9 +117,10 @@ DH.UI = (() => {
   };
   U.open = (name, arg) => {
     if (scene) return; if (name !== panel) tab.sure = false; if (R.ghost) cancelGhost(); if (panel !== 'raid' && name === 'raid') tab.team = [];
-    panel = name; panelArg = arg; R.build = name === 'build'; if (!R.build) hideSel(); render(); G.sfx('click'); emitTut('open:' + name); $('#bar').classList.toggle('hide', name === 'build');
+    if (name === 'friends') { tab.fdel = null; tab.fnew = false; }
+    panel = name; panelArg = arg; R.build = name === 'build'; if (!R.build) hideSel(); render(); G.sfx('click'); emitTut('open:' + name); $('#bar').classList.toggle('hide', name === 'build'); if (name === 'friends') Net.refresh().then(m => m && said(m));
   };
-  U.close = () => { panel = null; panelArg = null; map = null; R.build = false; R.selActor = null; hideSel(); $('#panel').innerHTML = ''; $('#panel').className = ''; $('#bar').classList.remove('hide'); emitTut('close'); };
+  U.close = () => { if (asking) return; panel = null; panelArg = null; map = null; R.build = false; R.selActor = null; hideSel(); $('#panel').innerHTML = ''; $('#panel').className = ''; $('#bar').classList.remove('hide'); emitTut('close'); };
   function render() {
     if (!panel) return; const old = $('#panel .pbody'), sc = old ? old.scrollTop : 0, r0 = $('#panel .row'), sl = r0 ? r0.scrollLeft : 0;
     const v = views[panel](panelArg), same = $('#panel').dataset.k === panel + (v.cur || '');
@@ -153,6 +164,7 @@ DH.UI = (() => {
     if (how === 'learn') { if (!G.learnLoot(r)) return; d.done = 'Learned!'; } else if (how === 'keep') { if (!G.storeLoot(r)) return; d.done = 'In the fridge'; d.kept = true; } else { const o = G.serveLoot(r); if (!o) return; d.done = o.n ? 'Served' : 'Sold $' + fmt(o.cash); }
     const top = $('#modal .picks').scrollTop; $('#modal .mwin').innerHTML = pickHtml(); $('#modal .picks').scrollTop = top;
   }
+  const raidLine = l => l.won ? `<b>${l.name}</b> beat your zombies${l.n ? ` and copied ${l.n} portions` : ''}.` : `Your zombies chased off <b>${l.name}</b>${l.n ? `, who still copied ${l.n} portions` : ''}!`;
   const lootHtml = l => `<div class="loot">${l.map(o => `<div>${lootImg(o)}<span>${o.name}</span></div>`).join('')}</div>`;
   G.on('toast', U.toast);
   G.on('levelup', e => U.popup(`<h1>LEVEL ${e.level}!</h1><p>You are getting dangerously competent.</p>${lootHtml([{ icon: 'cash', name: '$' + e.cash }, { icon: 'brain', name: e.brains + ' Brains' }])}${e.unlocks.length ? '<h4>Unlocked</h4>' + lootHtml(e.unlocks) : ''}${btn('pop', 'Mmm, brains', 'green big')}`));
@@ -222,6 +234,12 @@ DH.UI = (() => {
     switch (a) {
       case 'open': if (b === panel && !c && !['staff'].includes(b)) return U.close(); if (c && ['shop', 'trophy'].includes(b)) tab[b] = c; else if (b === 'trophy') tab.trophy = 'ach'; return U.open(b, b === 'staff' && c ? +c : null);
       case 'close': G.sfx('click'); return U.close();
+      case 'netjoin': Net.join().then(m => said(m, 'You are online! Share your friend code.')); return; case 'netleave': Net.leave().then(m => said(m, 'You are offline. Nobody can find your café.')); return;
+      case 'fadd': Net.add($('#fcode').value).then(m => { said(m, 'Friend added!'); const e = $('#fcode'); if (!m && e) e.value = ''; }); return;
+      case 'fcopy': { const t = Net.show(S.code); Promise.resolve().then(() => navigator.clipboard.writeText(t)).then(() => said('', 'Code copied'), () => said('Could not copy. Your code is ' + t)); return; }
+      case 'fraid': return U.open('raid', 'f_' + b);
+      case 'fdel': if (tab.fdel === b) { tab.fdel = null; Net.remove(b); } else { tab.fdel = b; render(); } return;
+      case 'fnew': if (tab.fnew) { tab.fnew = false; Net.newCode().then(m => said(m, 'You have a new code')); } else { tab.fnew = true; render(); } return;
       case 'tab': tab[b] = c; G.sfx('click'); render(); emitTut('tab:' + c); return;
       case 'pause': paused = !paused; G.sfx('click'); return;
       case 'speed': S.set.speed = S.set.speed % 3 + 1; G.sfx('click'); if (panel === 'settings') render(); return;
@@ -247,32 +265,45 @@ DH.UI = (() => {
       case 'raid': return startRaid(b);
       case 'perk': G.buyPerk(b); return render(); case 'prem': if (G.buyPremium(b) && b === 'rush') U.close(); else render(); return;
       case 'tog': S.set[b] = !S.set[b]; applySet(); G.save(); return render();
-      case 'save': if (G.save(true)) U.toast({ msg: 'Game saved', icon: 'check' }); return; case 'reset': tab.sure = true; return render(); case 'reset!': return G.reset();
+      case 'save': if (G.save(true)) U.toast({ msg: 'Game saved', icon: 'check' }); return; case 'reset': tab.sure = true; return render(); case 'reset!': if (!S.online) return G.reset(); G.noSave = true; Net.forget(G.slot).then(G.reset); return;
       case 'retut': U.close(); S.tut = 0; S.open = true; tutShow(); return;
       case 'pop': G.sfx('click'); return closePop(); case 'lootserve': return decide(b); case 'lootlearn': return decide(b, 'learn'); case 'lootkeep': return decide(b, 'keep');
       case 'fridgeserve': { if (fridgeWait()) return; const o = G.serveLoot(b, 'fridge'); if (!o && S.fridge.some(d => d.r === b)) { G.sfx('error'); U.toast({ msg: 'No free counter! Buy one in Build.', icon: 'warning', kind: 'bad' }); } else if (o) U.toast({ msg: `${o.n} portions of ${D.recipes[b].name} are on the counter`, icon: b }); return render(); }
       case 'fridgelearn': if (fridgeWait()) return; if (G.learnLoot(b, 'fridge')) U.toast({ msg: `You learned <b>${D.recipes[b].name}</b>!`, icon: b, kind: 'gold' }); return render(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return;
       case 'start': return start(+b);
-      case 'del': if (delArm === +b) { G.deleteSlot(+b); delArm = 0; } else delArm = +b; return slotPicker();
+      case 'del': if (delArm === +b) { if (G.slots()[b - 1].online) Net.forget(+b); G.deleteSlot(+b); delArm = 0; } else delArm = +b; return slotPicker();
       case 'door': G.toggleOpen(); return;
       case 'menu': if (G.save(true)) location.reload(); return; // stay in the game when it could not be saved
     }
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b) act(b.dataset.a, b); });
-  document.addEventListener('keydown', e => { if (!G.S || !$('#title').hidden) return; if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); act('rename'); } return; } if (e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); act('pause'); } else if ('123'.includes(k)) G.S.set.speed = +k; else if (k === 'r' && R.ghost) act('g-rot'); else if (k === 'enter' && R.ghost) placeGhost(); else if (k === 'escape') { if (popped) { if (!picking()) closePop(); } else if (R.ghost) act('g-no'); else if (panel) U.close(); } else if (k === 'b') act('open:build'); else if (k === 'e') act('open:staff'); else if (k === 'm') act('open:map'); });
+  document.addEventListener('keydown', e => { if (!G.S || !$('#title').hidden) return; if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); act(e.target.id === 'fcode' ? 'fadd' : 'rename'); } return; } if (e.repeat) return; const k = e.key.toLowerCase(); if (k === ' ') { e.preventDefault(); act('pause'); } else if ('123'.includes(k)) G.S.set.speed = +k; else if (k === 'r' && R.ghost) act('g-rot'); else if (k === 'enter' && R.ghost) placeGhost(); else if (k === 'escape') { if (popped) { if (!picking()) closePop(); } else if (R.ghost) act('g-no'); else if (panel) U.close(); } else if (k === 'b') act('open:build'); else if (k === 'e') act('open:staff'); else if (k === 'm') act('open:map'); });
   const applySet = () => { try { DH.Audio.setSfx(G.S.set.sfx); DH.Audio.setMusic(G.S.set.music); } catch (e) { /* audio optional */ } };
 
+  /* ---------- friends ---------- */
+  const said = (bad, good) => { if (bad) { G.sfx('error'); U.toast({ msg: bad, icon: 'warning', kind: 'bad' }); } else { G.sfx('unlock'); U.toast({ msg: good, icon: 'staff', kind: 'gold' }); } };
+  // redraw without losing a half-typed code
+  Net.onchange = () => { if (panel !== 'friends' && !(panel === 'raid' && String(panelArg).startsWith('f_'))) return; const e = $('#fcode'), v = e ? e.value : '', on = e && document.activeElement === e; render(); const n = $('#fcode'); if (n) { n.value = v; if (on) n.focus(); } };
+  let greeted = false; Net.onraided = l => { if (greeted) l.slice(-3).forEach(r => U.toast({ msg: raidLine(r), icon: 'role_guard' })); else U.popup(`<h1>You were raided!</h1>${l.slice().reverse().slice(0, 6).map(r => `<p>${raidLine(r)}</p>`).join('')}<p>They only took copies, so you lost nothing.</p>${btn('pop', 'Good to know', 'green big')}`); if (panel === 'friends') Net.onchange(); };
+  setInterval(() => { if (running && !document.hidden) Net.sync(); }, 60000);
+
   /* ---------- raids ---------- */
-  function startRaid(id) {
-    const r = D.rivals.find(r => r.id === id), team = (tab.team || []).map(zById).filter(z => z && z.away <= 0); if (!team.length) { G.sfx('error'); return U.toast({ msg: 'Pick at least one zombie', icon: 'staff', kind: 'bad' }); } if ((G.S.rivals[id] || {}).cd > 0) return;
+  let asking = false;
+  async function startRaid(id) {
+    if (asking || scene) return; let r = rivalOf(id), ticket = null; const pick = () => (tab.team || []).map(zById).filter(z => z && z.away <= 0 && !z.rage);
+    if (r && r.friend && pick().length && !((G.S.rivals[id] || {}).cd > 0)) { // the server keeps the once a day rule and sends the newest copy
+      const chosen = tab.team; asking = true; scene = {}; // the game waits, and no other screen or popup can open meanwhile
+      ticket = await Net.start(r.code); asking = false; scene = null; if (ticket.error) { said(ticket.error); render(); return nextPop(); } r = ticket.rival; tab.team = chosen;
+    }
+    if (!r) return; const team = (tab.team || []).map(zById).filter(z => z && z.away <= 0); if (!team.length) { G.sfx('error'); return U.toast({ msg: 'Pick at least one zombie', icon: 'staff', kind: 'bad' }); } if ((G.S.rivals[id] || {}).cd > 0) return;
     const info = team.map(z => ({ id: z.id, look: z.look, cls: z.cls, role: z.role, name: z.name, spd: z.spd, str: z.str, en: z.en, e: z.e, power: G.power(z) }));
     G.raidStart(r, team); tab.team = []; U.close(); $('#raid').hidden = false; G.sfx('raid');
     const end = out => {
-      $('#raid').hidden = true; scene = null; const res = G.raidEnd(r, team, out); if (res.xp) G.addXP(res.xp);
+      $('#raid').hidden = true; scene = null; const res = G.raidEnd(r, team, out); if (ticket) Net.finish(ticket.id, out.win, out.stolen.reduce((a, d) => a + d.n, 0)); if (res.xp) G.addXP(res.xp);
       const loot = lootHtml(res.xp ? [...res.loot, { icon: 'xp', name: '+' + res.xp + ' XP' }] : res.loot);
-      U.popup(res.win ? `<h1>RAID WON!</h1><p>${r.name} will be finding bite marks for weeks.</p>${loot}${btn('pop', 'Feast!', 'green big')}` : `<h1 class="lose">${res.retreated ? 'RETREAT!' : 'DRIVEN OFF'}</h1><p>${res.retreated ? 'You got out with whatever you could carry.' : r.name + ' fought back with cutlery. Your raiders need time to recover.'}</p>${loot}${btn('pop', 'Regroup', 'purple big')}`); askLoot(); nextPop();
+      U.popup(res.win ? `<h1>RAID WON!</h1><p>${r.name} ${r.friend ? 'has been beaten. Expect revenge.' : 'will be finding bite marks for weeks.'}</p>${loot}${btn('pop', 'Feast!', 'green big')}` : `<h1 class="lose">${res.retreated ? 'RETREAT!' : 'DRIVEN OFF'}</h1><p>${res.retreated ? 'You got out with whatever you could carry.' : r.name + (r.friend ? ' was too well guarded.' : ' fought back with cutlery.') + ' Your raiders need time to recover.'}</p>${loot}${btn('pop', 'Regroup', 'purple big')}`); askLoot(); nextPop();
     };
-    scene = {}; scene = DH.Raid.start($('#raidc'), { team: info, rival: r }, end);
+    scene = {}; try { scene = DH.Raid.start($('#raidc'), { team: info, rival: r }, end); } catch (e) { console.warn('raid', e); end({ win: false, retreated: true, cash: 0, eaten: 0, stolen: [], team: info.map(z => ({ id: z.id, e: z.e })) }); } // never leave the player stuck
   }
 
   /* ---------- tutorial ---------- */
@@ -328,7 +359,7 @@ DH.UI = (() => {
   function slotPicker() {
     $('#startb').innerHTML = '<div class="slots">' + G.slots().map(s => `<div class="slot ${s.used ? '' : 'empty'}"><button class="slotgo" data-a="start:${s.n}"><small>Save ${s.n}</small>${s.used ? `<b>${s.name}</b><span>Level ${s.level}</span><span>${ic('cash', 20)}$${fmt(s.cash)}</span><span>${ic('staff', 20)}${s.staff}</span><small>${ago(s.last)}</small><em>Continue</em>` : `<b>Empty</b>${ic('plus', 40)}<em>New game</em>`}</button>${s.used ? `<button class="slotdel" data-a="del:${s.n}">${delArm === s.n ? 'Tap again to delete' : 'Delete'}</button>` : ''}</div>`).join('') + '</div>';
   }
-  function start(slot) { if (running) return; G.load(slot); G.save(); DH.Audio && DH.Audio.init(); applySet(); $('#title').hidden = true; running = true; document.body.classList.add('play'); G.sfx('zombie'); R.fit(); tutShow(); if (G.offline) { const o = G.offline; const why = o.sold ? `Your zombies sold ${fmt(o.sold)} dishes${o.left ? '.' : ' and ran out of food.'} They work much slower without you.` : o.cash ? 'Your zombies kept working, just much slower without you.' : !o.open ? 'The restaurant was closed, so nothing was sold.' : o.bad ? 'The food on the counters had gone bad, so nothing was sold.' : 'The counters were empty, so nothing was sold. Leave food out next time.'; U.popup(`<h1>Welcome back!</h1><p>You were gone ${o.mins} minutes. ${why}</p>${o.cash ? lootHtml([{ icon: 'cash', name: '$' + fmt(o.cash) }]) : ''}${btn('pop', 'Good zombies', 'green big')}`); G.offline = null; } askLoot(); }
+  function start(slot) { if (running) return; G.load(slot); G.save(); DH.Audio && DH.Audio.init(); applySet(); $('#title').hidden = true; running = true; document.body.classList.add('play'); G.sfx('zombie'); R.fit(); tutShow(); if (G.offline) { const o = G.offline; const why = o.sold ? `Your zombies sold ${fmt(o.sold)} dishes${o.left ? '.' : ' and ran out of food.'} They work much slower without you.` : o.cash ? 'Your zombies kept working, just much slower without you.' : !o.open ? 'The restaurant was closed, so nothing was sold.' : o.bad ? 'The food on the counters had gone bad, so nothing was sold.' : 'The counters were empty, so nothing was sold. Leave food out next time.'; U.popup(`<h1>Welcome back!</h1><p>You were gone ${o.mins} minutes. ${why}</p>${o.cash ? lootHtml([{ icon: 'cash', name: '$' + fmt(o.cash) }]) : ''}${btn('pop', 'Good zombies', 'green big')}`); G.offline = null; } askLoot(); Net.sync().then(() => { greeted = true; }); }
   U.boot = () => {
     R.init($('#game')); hud(); slotPicker(); $('#hand').innerHTML = ic('hand', 60); 
     window.addEventListener('beforeunload', G.save); document.addEventListener('visibilitychange', () => { if (document.hidden && running) G.save(); }); requestAnimationFrame(loop);

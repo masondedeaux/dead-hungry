@@ -29,14 +29,16 @@ DH.Raid = (() => {
   };
   const VEC = [[1, 0], [0, 1], [-1, 0], [0, -1]], rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+  const HOME = 1.3; // zombies fight harder at home: tuned so a team with the same power wins about half the time
   const HP = 28, OUTW = 4; // health per power point (sets how long raids last), street columns that can be walked on
 
   /* ---------- simulation ---------- */
   function Sim(opt) {
-    const rv = opt.rival, cfg = RIVALS[rv.id] || RIVALS.sunny, H = cfg.map.length, W = cfg.map[0].length, DY = cfg.door, GW = W + OUTW, solid = new Uint8Array(GW * H), base = (rv.cash && rv.cash[0]) || 100;
+    const rv = opt.rival, cfg = rv.room || RIVALS[rv.id] || RIVALS.sunny, H = cfg.h || cfg.map.length, W = cfg.w || cfg.map[0].length, DY = cfg.door, GW = W + OUTW, solid = new Uint8Array(GW * H), base = (rv.cash && rv.cash[0]) || 100;
     const S = { cfg, W, H, DY, t: 0, inT: 0, items: [], counters: [], zs: [], foes: [], custs: [], bones: [], stolen: [], cash: 0, eaten: 0, boss: null, over: null, ev: () => { } };
-    const look = (type, o) => Object.assign(DH.Chars ? DH.Chars.randomLook(type) : {}, o), power = rv.def * cfg.k * rnd(.82, 1.18); // some nights the kitchen is on form
-    cfg.map.forEach((row, y) => [...row].forEach((ch, x) => {
+    const look = (type, o) => Object.assign(DH.Chars ? DH.Chars.randomLook(type) : {}, o), power = rv.def * (cfg.k || HOME) * rnd(.82, 1.18); // some nights the kitchen is on form
+    const guest = c => { c.user = { k: 'cust', x: c.x, y: c.y, dir: c.rot, hp: 2, max: 2, seat: c, react: rnd(.4, 2), brave: Math.random() < .4, look: look(['local', 'granny', 'hipster', 'goth', 'jogger', 'nurse', 'builder'][Math.floor(Math.random() * 7)]) }; S.custs.push(c.user); };
+    if (cfg.zeds) cafe(); else cfg.map.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch === '.') return; const add = (type, rot, more) => { const i = Object.assign({ type, rot, x: x + .5, y: y + .5 }, more); S.items.push(i); if (ch !== '~') solid[y * GW + x] = 1; return i; };
       if (ch === 'B' || ch === 'K') {
         const boss = ch === 'B', f = { k: boss ? 'boss' : 'cook', x: x + .5, y: y + .5, dir: 1, hx: x + .5, hy: y + .5, boss, name: boss ? cfg.boss : cfg.cook, look: boss ? look('local', Object.assign({ seed: 7 }, cfg.look)) : look('chef') };
@@ -46,12 +48,30 @@ DH.Raid = (() => {
       else if (ch === 'T') add(cfg.table, 0);
       else if ('rdluRDLU'.includes(ch)) {
         const rot = 'rdlu'.indexOf(ch.toLowerCase()), c = add(cfg.chair, rot, { chair: true });
-        if (ch < 'a') { c.user = { k: 'cust', x: c.x, y: c.y, dir: rot, hp: 2, max: 2, seat: c, react: rnd(.4, 2), brave: Math.random() < .4, look: look(['local', 'granny', 'hipster', 'goth', 'jogger', 'nurse', 'builder'][Math.floor(Math.random() * 7)]) }; S.custs.push(c.user); }
+        if (ch < 'a') guest(c);
       } else if (DECOR[ch]) add(DECOR[ch], 0, { flat: ch === '~' });
     }));
+    // a friend's cafe: their own furniture, with their best zombies standing guard, the strongest one furthest from the door
+    function cafe() {
+      const rooms = [cfg.items, cfg.items.filter(i => i.flat || i.y === 0 || i.cat === 'counter'), cfg.items.filter(i => i.flat || i.y === 0)]; let open = [];
+      for (const l of rooms) { // a room too full to fight in loses its loose furniture
+        S.items.length = S.counters.length = 0; solid.fill(0);
+        l.forEach(i => { const o = { type: i.type, rot: i.rot, x: i.x + .5, y: i.y + .5, flat: i.flat, chair: i.cat === 'chair', dish: i.dish ? { r: i.dish.r, n: i.dish.n } : null }; S.items.push(o); if (!i.flat) solid[i.y * GW + i.x] = 1; if (i.cat === 'counter') S.counters.push(o); });
+        open = [{ x: W - 1, y: DY, d: 0 }]; const been = new Set([DY * GW + W - 1]);
+        for (let k = 0; k < open.length; k++) VEC.forEach(v => { const x = open[k].x + v[0], y = open[k].y + v[1], c = y * GW + x; if (x < 0 || y < 0 || x >= W || y >= H || solid[c] || been.has(c)) return; been.add(c); open.push({ x, y, d: open[k].d + 1 }); });
+        if (open.filter(o => o.d > 2).length >= cfg.staff.length + 6) break;
+      }
+      const spots = open.filter(o => o.d > 2), used = [];
+      cfg.staff.forEach((m, i) => {
+        const at = spots.map(o => [o, i ? Math.min(3.5, ...used.map(u => dist(u, o))) * 2 + o.d * .15 : o.d]).sort((a, b) => b[1] - a[1])[0][0]; used.push(at); spots.splice(spots.indexOf(at), 1);
+        const f = { k: i ? 'cook' : 'boss', zed: true, x: at.x + .5, y: at.y + .5, dir: 1, hx: at.x + .5, hy: at.y + .5, boss: !i, name: m.name, look: m.look, cls: m.cls, pw: m.pw }; S.foes.push(f); if (!i) S.boss = f;
+      });
+      S.items.filter(i => i.chair && VEC.some(v => S.items.some(t => t.type.startsWith('table') && t.x === i.x + v[0] && t.y === i.y + v[1]))).slice(0, 8).forEach(c => { if (Math.random() < .6) guest(c); });
+    }
     // staff share the rival's power: the boss holds about a third of it
     const cooks = S.foes.filter(f => !f.boss), units = cooks.length + .3;
-    S.foes.forEach((f, i) => { const u = f.boss ? .34 : .66 * (f.chef ? 1.3 : 1) / units; Object.assign(f, { max: power * HP * u, dps: power * (f.boss ? .32 : .68 * (f.chef ? 1.3 : 1) / units), rate: f.boss ? 1.3 : 1, spd: f.boss ? cfg.bossSpd || 1.35 : 1.55, id: i, cd: rnd(0, .5), at: rnd(0, 5), anim: f.boss ? 'idle' : 'cook', hits: 0 }); f.hp = f.max; });
+    const all6 = S.foes.reduce((a, f) => a + (f.pw || 0), 0); // friends' zombies each bring their own power
+    S.foes.forEach((f, i) => { const u = f.pw ? f.pw / all6 : f.boss ? .34 : .66 * (f.chef ? 1.3 : 1) / units; Object.assign(f, { max: power * HP * u, dps: power * (f.pw ? u : f.boss ? .32 : .68 * (f.chef ? 1.3 : 1) / units), rate: f.boss ? 1.3 : 1, spd: f.boss ? cfg.bossSpd || 1.35 : 1.55, id: i, cd: rnd(0, .5), at: rnd(0, 5), anim: f.boss || f.zed ? 'idle' : 'cook', hits: 0 }); f.hp = f.max; });
     opt.team.forEach((m, i) => {
       const cl = DH.Data.classes[m.cls] || {}, br = m.cls === 'bruiser' ? 1.35 : cl.dmg || 1, max = (m.en * 2 + m.str + m.spd) * HP * (cl.hp || 1);
       S.zs.push({ k: 'z', id: m.id, name: m.name, look: m.look, cls: m.cls, max, hp: Math.max(1, max * clamp(m.e, 5, 100) / 100), dps: (m.str * 3 + m.spd) * br, rate: .85, spd: 1.35 + Math.min(10, m.spd) * .11 + (m.cls === 'runner' ? .3 : m.cls === 'werewolf' ? .6 : 0), leech: cl.leech || 0, x: W + 2 + (i % 2) * .8, y: clamp(DY + .5 + (i % 2 ? -1 : 1) * (.6 + i * .45), .4, H - .4), dir: 2, delay: i * .55, cd: 0, at: i, anim: 'idle', munch: 0, order: null, auto: null, think: 0 });
@@ -75,6 +95,7 @@ DH.Raid = (() => {
       }
       return null;
     }
+    S.solid = (x, y) => !!solid[y * GW + x];
     S.reach = (a, b) => !!next(a, b.x, b.y);
     function go(a, x, y, dt, sp) {
       a.pt = (a.pt || 0) - dt; const g = cell(x, y);
@@ -121,7 +142,7 @@ DH.Raid = (() => {
     function foe(f, i, dt) {
       if (f.dead) return; if (S.won) { go(f, W + 3.6, DY + .5, dt, 2); f.anim = 'flee'; return; } // no boss, no fight
       const ins = S.zs.filter(inside), down = cooks.filter(c => c.dead).length;
-      if (!f.awake) { f.anim = f.boss ? 'guard' : 'cook'; if (f.boss ? S.inT > 20 || down * 2 >= cooks.length || ins.some(z => dist(z, f) < 2.3) : S.inT > .8 + i * .7 || ins.some(z => dist(z, f) < 2)) { f.awake = true; S.ev('wake', f); } return; }
+      if (!f.awake) { f.anim = f.boss || f.zed ? 'guard' : 'cook'; if (f.boss ? S.inT > 20 || down * 2 >= cooks.length || ins.some(z => dist(z, f) < 2.3) : S.inT > .8 + i * .7 || ins.some(z => dist(z, f) < 2)) { f.awake = true; S.ev('wake', f); } return; }
       if ((f.think = (f.think || 0) - dt) <= 0 || !f.tgt || !inside(f.tgt)) { f.think = 1; f.tgt = f.chef ? ins.reduce((a, b) => !a || b.hp < a.hp ? b : a, null) : near(f, ins); }
       if (f.tgt) fight(f, f.tgt, dt, f.spd); else if (dist(f, { x: f.hx, y: f.hy }) > .4) go(f, f.hx, f.hy, dt, f.spd); else f.anim = 'idle';
     }
@@ -227,15 +248,16 @@ DH.Raid = (() => {
     function actor(a) {
       const [x, y] = P(a.x, a.y); ctx.save(); ctx.translate(x, y);
       const o = sel && sel.order, mark = o && o.t === a; if (sel === a || mark) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, (a.boss ? 42 : 29) + Math.sin(t * 6) * 2, 0, 7); ctx.fillStyle = mark ? 'rgba(255,80,60,.35)' : 'rgba(150,255,90,.45)'; ctx.fill(); ctx.lineWidth = 4; ctx.strokeStyle = mark ? '#ff5a4a' : '#d8ff8a'; ctx.stroke(); ctx.restore(); }
+      if (a.zed && !a.dead && !mark) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, a.boss ? 40 : 27, 0, 7); ctx.fillStyle = 'rgba(255,70,50,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff5a4a'; ctx.stroke(); ctx.restore(); } // red ring: not one of yours
       if (a.hurt > 0 && !a.ko) ctx.translate(Math.sin(t * 60) * 3, 0); const s = a.boss ? 1.35 : 1; ctx.scale(s, s); if (a.dead) ctx.globalAlpha = clamp(1.2 - a.fade, 0, 1);
       if (a.boss && cfg.crab) { if (a.dead) { ctx.translate(0, -30); ctx.rotate(Math.PI); ctx.translate(0, 10); } crab(a); }
-      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z', dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
+      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z' || !!a.zed, dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
       ctx.restore(); if (a.munch > 0) { const k = (t * 5) % 1; ctx.fillStyle = '#d8362e'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x + Math.cos(i * 1.9) * 26 * k, y - 30 - Math.sin(k * 3) * 16 + i * 3, 3.2 * (1 - k), 0, 7); ctx.fill(); } }
     }
     function over(a) {
       if (a.dead || a.gone) return; const [x, y] = P(a.x, a.y);
       if (a.k === 'z') { if (a.ko) return; bar(x, y - 92, 38, 6, a.hp / a.max, zcol(a.hp / a.max)); if (a.prog > 0) bar(x, y - 104, 38, 6, a.prog, '#6fe3ff'); if (sel === a) text(a.name || '', x, y - 112, 13, '#d8ff9a'); }
-      else if (a.k !== 'cust') { const h = a.boss ? cfg.crab ? 112 : 136 : 96; if (a.awake || a.boss) bar(x, y - h, a.boss ? 60 : 38, a.boss ? 8 : 6, a.hp / a.max, '#ff4a3a'); if (a.boss) icon('star', x, y - h - 17, 30); else if (a.chef) icon('role_cook', x, y - h - 13, 22); }
+      else if (a.k !== 'cust') { const h = a.boss ? cfg.crab ? 112 : 136 : 96; if (a.awake || a.boss || a.zed) bar(x, y - h, a.boss ? 60 : 38, a.boss ? 8 : 6, a.hp / a.max, '#ff4a3a'); if (a.boss) icon('star', x, y - h - 17, 30); else if (a.chef) icon('role_cook', x, y - h - 13, 22); }
       else if (a.react < 0) icon('warning', x, y - 100 + Math.sin(t * 9) * 3, 20);
       const o = sel && sel.order; if (o && o.t === a) arrow(x, y - (a.boss ? 172 : 122));
     }
@@ -259,7 +281,7 @@ DH.Raid = (() => {
       box(10, 10, 62, 54, 12, '#7a4fa8', 3); btns.push({ x: 10, y: 10, w: 62, h: 54, f: () => S.finish(false, true) });
       ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(28, 17); ctx.lineTo(28, 45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(29, 18); for (let i = 0; i <= 8; i++) ctx.lineTo(29 + i * 3.4, 18 + Math.sin(i * .8 + t * 5) * 2); for (let i = 8; i >= 0; i--) ctx.lineTo(29 + i * 3.4, 34 + Math.sin(i * .8 + t * 5) * 2); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); text('RETREAT', 41, 54, 10, '#fff');
       const bw = Math.min(340, vw - (narrow ? 130 : 220)), bx = narrow ? 90 + bw / 2 + 10 : vw / 2; text(boss.name, bx, 21, narrow ? 15 : 19, '#ffe14a'); bar(bx, 36, bw, 15, boss.hp / boss.max, '#ff4a3a'); icon('star', bx - bw / 2 - 2, 43, 34);
-      const left = S.foes.filter(f => !f.dead && !f.boss).length; text(S.won ? 'The boss is down!' : left ? left + ' cook' + (left > 1 ? 's' : '') + ' standing' : 'Finish the boss!', bx, 64, 12, '#fff');
+      const left = S.foes.filter(f => !f.dead && !f.boss).length; text(S.won ? 'The boss is down!' : left ? left + (cfg.zeds ? ' zombie' : ' cook') + (left > 1 ? 's' : '') + ' standing' : 'Finish the boss!', bx, 64, 12, '#fff');
       // zombie portraits
       const n = S.zs.length, s = clamp((vw - 16) / n - 6, 30, 62), tot = n * (s + 6) - 6, py = vh - s - 24;
       S.zs.forEach((z, i) => {
@@ -300,7 +322,7 @@ DH.Raid = (() => {
       const at = h.f || h.c; // nobody selected: the closest zombie without orders volunteers
       if (at && !sel) sel = S.zs.filter(z => !z.ko).sort((a, b) => dist(a, at) + (a.order ? 9 : 0) - dist(b, at) - (b.order ? 9 : 0))[0] || null;
       if (!sel) return; if (at) { S.order(sel, h.f ? { k: 'hit', t: h.f } : { k: 'steal', c: h.c }); hint = Math.min(hint, .5); return play('zombie'); }
-      const x = Math.floor(h.x), y = Math.floor(h.y), blocked = S.items.some(i => !i.flat && Math.floor(i.x) === x && Math.floor(i.y) === y); if (x >= 0 && y >= 0 && x < W && y < H && !blocked) { S.order(sel, { k: 'go', x: x + .5, y: y + .5 }); play('step'); } else sel = null;
+      const x = Math.floor(h.x), y = Math.floor(h.y), blocked = S.solid(x, y); if (x >= 0 && y >= 0 && x < W && y < H && !blocked) { S.order(sel, { k: 'go', x: x + .5, y: y + .5 }); play('step'); } else sel = null;
     }
     const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const down = e => { if (drag) return; e.preventDefault(); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* synthetic event */ } drag = { id: e.pointerId, p: pos(e), m: 0 }; };
