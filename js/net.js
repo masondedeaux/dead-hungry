@@ -91,7 +91,7 @@ DH.Net = (() => {
   }
   // food orders: what friends want from you, and what came back for you. Food is saved here before the server is told it arrived, so it can neither vanish nor arrive twice
   const settled = new Set(); let filling = false; // orders already answered, so a list that was on its way cannot bring them back
-  const foodBack = r => { G.S.sending = null; G.gainDish(r, D.favour.n); if (G.findCounter(r)) G.serveLoot(r); else { G.save(); N.onback(); } };
+  const foodBack = r => { G.S.sending = null; G.gainDish(r, D.favour.n); G.save(); N.onback(); };
   async function orders(S) {
     if (S.sending && !filling) { // the game closed in the middle of a delivery: ask the server how it ended
       const q = S.sending; filling = true; try { const ok = await rpc('order_fill', { p_slot: G.slot, p_id: q.id }) === true; settled.add(q.id); S.sending = null; if (ok) G.favourDone(q.r); else foodBack(q.r); } catch (e) { if (e.status !== 404) throw e; } finally { filling = false; }
@@ -112,7 +112,7 @@ DH.Net = (() => {
     return l;
   }
   N.join = () => run(async () => { const S = G.S; sent = ''; await upload(S); S.online = true; G.save(); await load(S, S.friends.map(f => f.code)); await orders(S); });
-  N.leave = () => run(async () => { const S = G.S; await orders(S).catch(() => { }); await rpc('cafe_delete', { p_slot: G.slot }); S.online = false; S.code = ''; sent = ''; N.orders = null; G.save(); });
+  N.leave = () => run(async () => { const S = G.S; await orders(S); await rpc('cafe_delete', { p_slot: G.slot }); S.online = false; S.code = ''; sent = ''; N.orders = null; G.save(); });
   N.newCode = () => run(async () => { const S = G.S, c = code(await rpc('cafe_newcode', { p_slot: G.slot })); if (c.length === 8) { S.code = c; G.save(); } else { sent = ''; await upload(S); } });
   N.refresh = () => run(async () => { const S = G.S; if (S.online) { await upload(S); await load(S, S.friends.map(f => f.code)); await orders(S); } });
   N.add = text => run(async () => {
@@ -135,6 +135,7 @@ DH.Net = (() => {
       const S = G.S, q = N.orders && N.orders.todo.find(q => q.id === id), n = D.favour.n; if (!q) return 'That order is gone.'; if (filling || S.sending) return 'Still working on it...'; if (G.portions(q.r) < n) return `You need ${n} portions of ${D.recipes[q.r].name} on your counters.`;
       filling = true; G.takePortions(q.r, n); S.sending = { id, r: q.r }; G.save(); let ok = null, bad; for (let i = 0; i < 3 && ok === null; i++) { try { ok = await rpc('order_fill', { p_slot: G.slot, p_id: id }) === true; } catch (e) { bad = e; if (e.status) break; await new Promise(r => setTimeout(r, 1200)); } } // asking again is safe: the server remembers who filled it
       filling = false; if (ok) { drop(id); S.sending = null; paid = G.favourDone(q.r); return; }
+      if (ok === null && !(bad.status < 500)) return 'No answer yet. Your food is on its way, and we will check again soon.'; // it may have arrived, so S.sending stays and orders() asks again
       foodBack(q.r); if (ok === null) throw bad; drop(id); return 'That order is gone. You kept the food.';
     }).then(error => ({ error, paid }));
   };
