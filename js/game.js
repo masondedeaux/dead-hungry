@@ -403,7 +403,7 @@ DH.Game = (() => {
     } else if (s.work !== undefined) {
       t.w += dt; if (s.tick) s.tick(dt); z.prog = s.work > 0 && s.work < 90 ? t.w / s.work : 0;
       if (t.w >= s.work || (s.until && s.until())) { z.prog = 0; t.i++; t.start = true; }
-    } else if (s.run) { if (s.run() === false) { endTask(z, true); return; } t.i++; t.start = true; }
+    } else if (s.run) { if (s.run() === false) { endTask(z, true); return; } t.i++; t.start = true; if (z.task === t && t.i >= t.steps.length) endTask(z); } // finished: end here, or the check above would call it off and hand the plate back
   }
   /* task makers: each returns true when it found something to do */
   const near = (z, l) => l.sort((a, b) => Math.hypot(a.x - z.x, a.y - z.y) - Math.hypot(b.x - z.x, b.y - z.y))[0];

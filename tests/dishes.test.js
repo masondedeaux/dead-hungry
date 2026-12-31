@@ -60,4 +60,17 @@ const stove = P => P.G.itemsOf('stove')[0], counter = P => P.G.itemsOf('counter'
   const P = rich(play()), { G, S, D } = P; let fair = true; for (let l = 5; l <= 32; l++) { S.level = l; S.cater = { offers: [], order: null, next: 0 }; G.caterTick(); if (S.cater.offers.some(o => D.recipes[o.r].slow)) fair = false; }
   ok('no slow catering jobs or friend orders', fair && !G.canAsk('mummy_ham', 99));
 }
+{ // every plate served leaves the counter for good. Only a plate nobody got goes back
+  const serve = (n, leave) => {
+    const P = play(), c = counter(P), z = P.S.staff[0], fed = new Set(); let left = false, after = 0; z.role = 'serve'; c.dish = { r: 'rot_roast', n, t: 1e6, max: 1e6 };
+    for (let i = 0; i < 30 * 300; i++) {
+      z.e = 100; z.hunger = 0; P.G.itemsOf('chair').forEach(s => { s.dirty = false; }); const w = P.G.customers.find(a => a.claim === z.id); if (leave && !left && z.carry && w) { left = true; w.state = 'leave'; w.claim = null; }
+      P.G.update(1 / 30); P.G.customers.forEach(a => { if (a.state === 'eat') fed.add(a); }); if ((left || !z.carry && fed.size >= (n < 2 ? 1 : 3)) && ++after > 5) break; // a few more frames, that is when it went wrong
+    }
+    return { fed: fed.size, n: c.dish ? c.dish.n : 0, res: c.dish ? c.dish.res || 0 : 0, left, carry: z.carry };
+  };
+  const a = serve(20), b = serve(1), c = serve(20, true), d = serve(1, true);
+  ok('each meal served takes one plate', a.fed >= 3 && a.n === 20 - a.fed, JSON.stringify(a)); ok('the last plate empties the counter', b.fed === 1 && b.n === 0, JSON.stringify(b));
+  ok('a plate goes back if the customer leaves', c.left && c.n === 20 && d.left && d.n === 1 && !c.carry, JSON.stringify([c, d]));
+}
 console.log(bad ? bad + ' FAILED' : 'all passed'); process.exitCode = bad ? 1 : 0;
