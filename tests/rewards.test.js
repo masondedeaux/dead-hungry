@@ -33,6 +33,14 @@ const finish = P => { P.S.review.tasks.forEach(t => { const k = P.D.review.tasks
   skew += DAY; G.dayTick(); ok('then it starts over', S.day.streak === 1); skew += DAY; G.dayTick(); skew += 2 * DAY; G.dayTick(); ok('a missed day starts over', S.day.streak === 1 && !S.day.paid);
   skew -= DAY; const cash = S.cash; S.stats.cooked += 5; G.dayTick(); skew += DAY; ok('turning the clock back gives no new streak day', S.day.streak === 1); S.day.n += 900; G.dayTick(); ok('a clock from the far future heals', S.day.streak === 1 && S.day.n < 1e5 && !(S.cash > cash + 200)); skew += DAY; G.dayTick(); ok('and counts on', S.day.streak === 2);
 }
+{ // drawings
+  const w = { Path2D: class { addPath() { } } }; w.window = w; vm.createContext(w); for (const f of ['data', 'art-icons', 'art-furniture']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'), w);
+  const { Data: D, Furn, Icons } = w.DH, no = Object.keys(D.furniture).filter(k => !Furn.ids.includes(k)), nd = Object.keys(D.recipes).filter(k => !Icons.has(k));
+  ok('every piece of furniture has a drawing', !no.length, no.join()); ok('every dish has a drawing', !nd.length, nd.join());
+  const art = fs.readFileSync(path.join(__dirname, '../js/art-furniture.js'), 'utf8'), ns = [...Object.keys(D.floors).slice(1), ...Object.keys(D.walls).slice(1)].filter(k => !art.includes('st === \'' + k + '\''));
+  ok('every floor and wall has a drawing', !ns.length, ns.join()); const own = [D.floors, D.walls, D.windows].flatMap(Object.keys); ok('floors, walls and windows never share a name in the save', new Set(own).size === own.length);
+}
+
 { // sets
   const { G, S, D } = play(); for (const s of D.sets) { S.items = []; const before = G.charm(); let i = 0; for (const [k, n] of Object.entries(s.items)) { ok(s.name + ' uses real furniture: ' + k, !!D.furniture[k] && n <= (D.furniture[k].max || 99)); for (let j = 0; j < n; j++) S.items.push({ id: 900 + i++, type: k, x: 0, y: 0, rot: 0 }); } const each = S.items.reduce((a, q) => a + D.furniture[q.type].charm, 0); ok(s.name + ' adds its bonus once', G.setDone(s) && G.charm() === before + each + s.charm); S.items.pop(); ok(s.name + ' needs every piece', !G.setDone(s)); }
 }

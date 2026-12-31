@@ -22,6 +22,13 @@ DH.Data = (() => {
     ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 18, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
     truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 130,  time: 45,  serv: 24, price: 28, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
     midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' },
+    // themed dishes, one pair for each of the Pub, Pirate and Space sets
+    bangers_gnash:   { name: 'Bangers & Gnash',     lvl: 7,  cost: 235,  time: 70,  serv: 32, price: 19, xp: 52,  spoil: 130, desc: 'The sausages bite back.' },
+    fish_hips:       { name: 'Fish & Hips',         lvl: 9,  cost: 330,  time: 90,  serv: 38, price: 23, xp: 78,  spoil: 150, desc: 'Battered. The fish is fine.' },
+    kraken_rings:    { name: 'Kraken Rings',        lvl: 11, cost: 480,  time: 125, serv: 45, price: 27, xp: 115, spoil: 180, desc: 'Still holding on to the plate.' },
+    scurvy_pie:      { name: 'Scurvy Dog Pie',      lvl: 15, cost: 1020, time: 250, serv: 72, price: 35, xp: 260, spoil: 320, desc: 'Contains one lime. For health.' },
+    meteor_balls:    { name: 'Meteor Meatballs',    lvl: 20, cost: 1700, time: 340, serv: 92, price: 44, xp: 420, spoil: 400, desc: 'Best eaten before they land.' },
+    abduction_nachos: { name: 'Abduction Nachos',   lvl: 26, cost: 2800, time: 370, serv: 105, price: 59, xp: 640, spoil: 400, desc: 'The cheese comes down in a beam of light.' },
     // slow dishes: they simmer without a cook, on real time, also while the game is closed. `slow` is how many batches one counts for in stars, `keep` the seconds it stays fresh on a counter
     swamp_stew:      { name: 'Slow Swamp Stew',     lvl: 5,  cost: 380,  time: 1800,  serv: 80,  price: 13, xp: 100,  spoil: 7200, slow: 2,  keep: 3600, desc: 'Ready in half an hour. The frog says sooner.' },
     crypt_brisket:   { name: 'Crypt Brisket',       lvl: 9,  cost: 1000, time: 7200,  serv: 130, price: 20, xp: 220,  spoil: 7200, slow: 3,  keep: 3600, desc: 'Two hours in the smoke, two hundred years in the ground.' },
@@ -52,10 +59,16 @@ DH.Data = (() => {
     table_diner:   { name: 'Diner Table',      cat: 'table',  cost: 140,  lvl: 2, charm: 2, tip: .08, desc: 'Chrome rim. +8% pay.' },
     table_tomb:    { name: 'Tomb Table',       cat: 'table',  cost: 420,  lvl: 5, charm: 4, tip: .18, desc: 'Rest your elbows in peace. +18% pay.' },
     table_neon:    { name: 'Toxic Glass Table',cat: 'table',  cost: 1200, lvl: 9, charm: 7, tip: .32, desc: 'Glows in the dark. +32% pay.' },
+    table_pub:     { name: 'Pub Table',        cat: 'table',  cost: 700,  lvl: 7, charm: 5, tip: .24, desc: 'Sticky since 1743. +24% pay.' },
+    table_pirate:  { name: 'Captain\'s Table', cat: 'table',  cost: 2800, lvl: 12, charm: 10, tip: .38, desc: 'The map on it is wrong. +38% pay.' },
+    table_space:   { name: 'Hover Table',      cat: 'table',  cost: 9500, lvl: 19, charm: 16, tip: .46, desc: 'No legs. No refunds. +46% pay.' },
     chair_crate:   { name: 'Crate Chair',      cat: 'chair',  cost: 25,   lvl: 1, charm: 0, desc: 'Point it at a table.' },
     chair_diner:   { name: 'Diner Chair',      cat: 'chair',  cost: 90,   lvl: 2, charm: 1, pat: .12, desc: 'Comfy vinyl. +12% patience.' },
     chair_bone:    { name: 'Bone Chair',       cat: 'chair',  cost: 280,  lvl: 5, charm: 3, pat: .25, desc: 'Good back support. +25% patience.' },
     chair_throne:  { name: 'Crypt Throne',     cat: 'chair',  cost: 850,  lvl: 9, charm: 6, pat: .45, desc: '+45% patience.' },
+    chair_pub:     { name: 'Pub Stool',        cat: 'chair',  cost: 480,  lvl: 7, charm: 4, pat: .32, desc: 'Wobbles so you do not have to. +32% patience.' },
+    chair_pirate:  { name: 'Shipwreck Chair',  cat: 'chair',  cost: 1900, lvl: 12, charm: 8, pat: .5, desc: 'Went down with the ship. +50% patience.' },
+    chair_space:   { name: 'Launch Seat',      cat: 'chair',  cost: 6500, lvl: 19, charm: 12, pat: .56, desc: 'Please stay seated. +56% patience.' },
     stove_rusty:   { name: 'Rusty Stove',      cat: 'stove',  cost: 180,  lvl: 1, charm: 0, speed: 1,   desc: 'It works. Mostly.' },
     stove_gas:     { name: 'Gas Range',        cat: 'stove',  cost: 550,  lvl: 4, charm: 1, speed: 1.3, desc: 'Cooks 30% faster.' },
     stove_cauldron:{ name: 'Witch Cauldron',   cat: 'stove',  cost: 1500, lvl: 7, charm: 4, speed: 1.6, bonus: .15, desc: '60% faster, +15% servings.' },
@@ -63,6 +76,9 @@ DH.Data = (() => {
     counter_wood:  { name: 'Wood Counter',     cat: 'counter',cost: 70,   lvl: 1, charm: 0, fresh: 1,   desc: 'Holds one dish.' },
     counter_steel: { name: 'Steel Counter',    cat: 'counter',cost: 260,  lvl: 3, charm: 1, fresh: 1.5, desc: 'Food stays fresh 50% longer.' },
     counter_marble:{ name: 'Mausoleum Marble', cat: 'counter',cost: 900,  lvl: 8, charm: 4, fresh: 2.2, desc: 'Food stays fresh 120% longer.' },
+    counter_pub:   { name: 'Bar Counter',      cat: 'counter',cost: 620,  lvl: 7, charm: 3, fresh: 1.8, desc: 'Food stays fresh 80% longer.' },
+    counter_pirate:{ name: 'Cargo Counter',    cat: 'counter',cost: 2600, lvl: 13, charm: 7, fresh: 2.4, desc: 'Food stays fresh 140% longer.' },
+    counter_space: { name: 'Cryo Counter',     cat: 'counter',cost: 8000, lvl: 20, charm: 12, fresh: 2.7, desc: 'Food stays fresh 170% longer.' },
     sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, desc: 'All cleaning 25% faster.' },
     coffin:        { name: 'Nap Coffin',       cat: 'appliance', cost: 260, lvl: 2, charm: 2, w: 2, h: 1, desc: 'Zombies rest 3x faster here.' },
     fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, store: 4, desc: 'Keeps 4 stolen dishes fresh for later. All food spoils 35% slower.' },
@@ -82,6 +98,13 @@ DH.Data = (() => {
     statue_angel:  { name: 'Weeping Angel',    cat: 'decor',  cost: 800,  lvl: 8, charm: 18, desc: 'Did it just move?' },
     aquarium:      { name: 'Mutant Aquarium',  cat: 'decor',  cost: 1200, lvl: 9, charm: 24, desc: 'Three eyes, two fish.' },
     fountain_slime:{ name: 'Slime Fountain',   cat: 'decor',  cost: 2200, lvl: 11, charm: 36, desc: 'Pure class.' },
+    dartboard:     { name: 'Eyeball Darts',    cat: 'decor',  cost: 600,  lvl: 7, charm: 14, desc: 'Aim for the pupil.' },
+    bar_cabinet:   { name: 'Bottle Cabinet',   cat: 'decor',  cost: 950,  lvl: 8, charm: 20, desc: 'Aged in the cellar. So was the barman.' },
+    parrot_bones:  { name: 'Ex-Parrot',        cat: 'decor',  cost: 2400, lvl: 11, charm: 37, desc: 'It knows one word: "Braaains."' },
+    treasure_chest:{ name: 'Cursed Treasure',  cat: 'decor',  cost: 3200, lvl: 12, charm: 44, desc: 'Finders keepers. Keepers weepers.' },
+    cannon:        { name: 'Deck Cannon',      cat: 'decor',  cost: 4400, lvl: 13, charm: 54, desc: 'For guests who will not pay.' },
+    planet_globe:  { name: 'Dead Planet',      cat: 'decor',  cost: 9000, lvl: 19, charm: 76, desc: 'One star. No atmosphere.' },
+    alien_tube:    { name: 'Specimen 51',      cat: 'decor',  cost: 12000, lvl: 20, charm: 88, desc: 'It waves when nobody is looking.' },
     gargoyle:      { name: 'Gargoyle',         cat: 'decor',  brains: 12, lvl: 3, charm: 26, rare: true, desc: 'Rare raid loot.' },
     disco:         { name: 'Danse Macabre',    cat: 'decor',  brains: 18, lvl: 5, charm: 40, rare: true, desc: 'Rare raid loot. Dead or alive, dance.' },
     golden_brain:  { name: 'Golden Brain',     cat: 'decor',  brains: 40, lvl: 8, charm: 80, rare: true, desc: 'The ultimate flex.' },
@@ -91,11 +114,13 @@ DH.Data = (() => {
   };
   const floors = {
     cracked: { name: 'Cracked Tile', cost: 0, charm: 0 }, checker: { name: 'Diner Checker', cost: 250, charm: 5 }, teal: { name: 'Teal Bathroom', cost: 450, charm: 9 },
-    wood: { name: 'Coffin Planks', cost: 800, charm: 14 }, slime: { name: 'Slime Flow', cost: 1600, charm: 22 }, marble: { name: 'Mausoleum', cost: 3500, charm: 36 }
+    wood: { name: 'Coffin Planks', cost: 800, charm: 14 }, slime: { name: 'Slime Flow', cost: 1600, charm: 22 }, marble: { name: 'Mausoleum', cost: 3500, charm: 36 },
+    tavern: { name: 'Sticky Parquet', cost: 2400, charm: 28 }, deck: { name: 'Haunted Deck', cost: 6000, charm: 46 }, station: { name: 'Dead Station', cost: 15000, charm: 66 }
   };
   const walls = {
     rundown: { name: 'Condemned', cost: 0, charm: 0 }, diner: { name: 'Retro Diner', cost: 250, charm: 5 }, purple: { name: 'Purple Haze', cost: 500, charm: 9 },
-    brick: { name: 'Old Brick', cost: 900, charm: 14 }, crypt: { name: 'Crypt Stone', cost: 1800, charm: 22 }, gold: { name: 'Gilded Doom', cost: 4000, charm: 38 }
+    brick: { name: 'Old Brick', cost: 900, charm: 14 }, crypt: { name: 'Crypt Stone', cost: 1800, charm: 22 }, gold: { name: 'Gilded Doom', cost: 4000, charm: 38 },
+    snug: { name: 'Pub Snug', cost: 2700, charm: 30 }, hull: { name: 'Ghost Ship Hull', cost: 6500, charm: 48 }, airlock: { name: 'Orbit Panels', cost: 16000, charm: 68 }
   };
   const windows = {
     boarded: { name: 'Boarded Up', cost: 0, charm: 0 }, gingham: { name: 'Diner Curtains', cost: 200, charm: 4 }, neon: { name: 'Neon Frames', cost: 500, charm: 9 },
@@ -235,8 +260,11 @@ DH.Data = (() => {
     { id: 'diner', name: 'Greasy Diner',   charm: 10, items: { table_diner: 2, chair_diner: 4, counter_steel: 1, jukebox: 1, gumball: 1 } },
     { id: 'crypt', name: 'Family Crypt',   charm: 16, items: { table_tomb: 2, chair_bone: 4, coffin: 1, candles: 2, lamp_lantern: 1, skeleton: 1 } },
     { id: 'witch', name: 'Witch Kitchen',  charm: 14, items: { stove_cauldron: 1, candles: 1, rug_web: 1, plant_flytrap: 1 } },
+    { id: 'pub',   name: 'The Rotten Pint', charm: 22, items: { table_pub: 2, chair_pub: 4, counter_pub: 1, dartboard: 1, bar_cabinet: 1 } },
     { id: 'toxic', name: 'Toxic Lounge',   charm: 26, items: { table_neon: 2, barrel_toxic: 2, tv: 1, arcade: 1, aquarium: 1 } },
-    { id: 'royal', name: 'Royal Mausoleum', charm: 40, items: { chair_throne: 4, counter_marble: 2, statue_angel: 2, fountain_slime: 1 } }
+    { id: 'pirate', name: 'Ghost Ship',    charm: 50, items: { table_pirate: 2, chair_pirate: 4, counter_pirate: 1, parrot_bones: 1, treasure_chest: 1, cannon: 1 } },
+    { id: 'royal', name: 'Royal Mausoleum', charm: 40, items: { chair_throne: 4, counter_marble: 2, statue_angel: 2, fountain_slime: 1 } },
+    { id: 'space', name: 'Dead Orbit',     charm: 80, items: { table_space: 2, chair_space: 4, counter_space: 1, planet_globe: 1, alien_tube: 1 } }
   ];
   const goals = [
     { t: 'Cook 2 dishes',              n: 2,   v: s('cooked'),  cash: 60 },
