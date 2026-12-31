@@ -34,12 +34,36 @@ DH.Render = (() => {
     bgInfo = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; G.bgDirty = false;
   }
   const sprites = new Map(), SC = 2;
+  // cut the empty space off a furniture picture, as every pixel of it costs time to draw. Adds its box: x, y, w, h around the feet
+  function trim(s) {
+    const t = document.createElement('canvas'), W = t.width = 110, H = t.height = 120, q = t.getContext('2d', { willReadFrequently: true }); q.drawImage(s, 0, 0, W, H);
+    const d = q.getImageData(0, 0, W, H).data; let x0 = W, y0 = H, x1 = 0, y1 = 0; for (let y = 0, i = 3; y < H; y++) for (let x = 0; x < W; x++, i += 4) if (d[i]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    if (x1 < x0) { x0 = y0 = x1 = y1 = 0; } x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); const w = Math.min(W, x1 + 2) - x0, h = Math.min(H, y1 + 2) - y0, c = document.createElement('canvas'), k = 2 * SC;
+    c.width = w * k; c.height = h * k; c.getContext('2d').drawImage(s, -x0 * k, -y0 * k); s.width = s.height = 0; c.box = [x0 * 2 - 110, y0 * 2 - 170, w * 2, h * 2]; return c;
+  }
   const sprite = R.sprite = (type, rot, front) => {
     const k = type + rot + (front ? 'f' : ''); let s = sprites.get(k);
-    if (!s) { s = document.createElement('canvas'); s.width = 220 * SC; s.height = 240 * SC; const g = s.getContext('2d'); g.scale(SC, SC); g.translate(110, 170); guard(() => front ? F.drawChairFront && F.drawChairFront(g, type, rot) : F.draw(g, type, rot)); sprites.set(k, s); }
+    if (!s) { s = document.createElement('canvas'); s.width = 220 * SC; s.height = 240 * SC; const g = s.getContext('2d'); g.scale(SC, SC); g.translate(110, 170); guard(() => front ? F.drawChairFront && F.drawChairFront(g, type, rot) : F.draw(g, type, rot)); sprites.set(k, s = trim(s)); }
     return s;
   };
-  const drawSprite = (type, rot, x, y, front) => ctx.drawImage(sprite(type, rot, front), x - 110, y - 170, 220, 240);
+  const drawSprite = (type, rot, x, y, front, g = ctx) => { const s = sprite(type, rot, front), b = s.box; g.drawImage(s, x + b[0], y + b[1], b[2], b[3]); };
+  /* a crowd is far too many lines to draw from scratch 60 times a second. So each person and each moving piece keeps a picture
+     of itself, redrawn about 20 (people) or 12 (furniture) times a second, twice that in a quiet cafe. It still glides every frame. */
+  const pics = new Map(); let pace = 1, lag = 1 / 60, sweepT = 0; // pace: stretches the time between redraws. lag: how long a frame takes lately
+  // o: whose picture. key: redraw at once when this changes. box: x, y, w, h around the feet. paint(g): draws it at 0, 0
+  function still(o, key, gap, box, paint) {
+    const m = ctx.getTransform(), s = m.a, l = m.e + box[0] * s, t = m.f + box[1] * s; if (l > cv.width || t > cv.height || l + box[2] * s < 0 || t + box[3] * s < 0) return; // out of sight
+    let p = pics.get(o); if (!p) pics.set(o, p = { c: document.createElement('canvas'), next: 0 });
+    if (p.key !== key || p.next <= R.t) {
+      const r = Math.min(3, s), c = p.c, w = Math.ceil(box[2] * r) + 1, h = Math.ceil(box[3] * r) + 1; if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
+      const g = c.getContext('2d', { willReadFrequently: true }); /* small and redrawn a lot: quicker off the graphics chip */ g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, w, h); p.x = Math.round(-box[0] * r); p.y = Math.round(-box[1] * r); g.setTransform(r, 0, 0, r, p.x, p.y); paint(g);
+      p.r = r; p.key = key; p.next = R.t + gap * pace * (.75 + Math.random() * .5); // spread out, so they do not all redraw in the same frame
+    }
+    p.used = R.t; const k = s / p.r; ctx.save(); ctx.setTransform(k, 0, 0, k, Math.round(m.e - p.x * k), Math.round(m.f - p.y * k)); ctx.drawImage(p.c, 0, 0); ctx.restore(); // whole pixels keep it sharp
+  }
+  const room = b => { const x = Math.min(b[0], -52), y = Math.min(b[1], -134); return [x, y, Math.max(b[0] + b[2], 52) - x, Math.max(b[1] + b[3], 24) - y]; }; // the piece and its smoke, sparks and glow
+  // let go of the pictures of whoever left. Phones only give the memory back once a canvas is emptied
+  const sweep = () => { sweepT = R.t + 2; pics.forEach((p, o) => { if (p.used === undefined || p.used < R.t - 1.5) { p.c.width = p.c.height = 0; pics.delete(o); } }); };
   const iconCache = new Map();
   function icon(id, x, y, size) {
     const k = id; let s = iconCache.get(k); if (!s) { s = document.createElement('canvas'); s.width = s.height = 128; const g = s.getContext('2d'); g.translate(64, 64); guard(() => I.draw(g, id, 120, 0)); iconCache.set(k, s); }
@@ -58,7 +82,8 @@ DH.Render = (() => {
     if (R.hover === a || (R.selActor === a)) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.fillStyle = z ? 'rgba(150,255,90,.45)' : 'rgba(255,220,90,.45)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = z ? '#b9ff6a' : '#ffe27a'; ctx.stroke(); ctx.restore(); }
     if (a.prime && !z) { ctx.save(); ctx.scale(1, .5); ctx.rotate(R.t); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]); ctx.beginPath(); ctx.arc(0, 0, 28, 0, 7); ctx.stroke(); ctx.restore(); }
     if (a.hurt > 0) ctx.translate(Math.sin(R.t * 60) * 3, 0);
-    guard(() => C.draw(ctx, { look: a.look, zombie: z, dir: a.dir, anim: a.anim, phase: a.at, mood: a.mood || (z && a.e < 20 ? 'ok' : 'happy'), carry: a.carry || null, role: z ? a.role : null, skinTone: a.cls, infect: a.inf }, R.t));
+    const o = { look: a.look, zombie: z, dir: a.dir, anim: a.anim, phase: a.at, mood: a.mood || (z && a.e < 20 ? 'ok' : 'happy'), carry: a.carry || null, role: z ? a.role : null, skinTone: a.cls, infect: a.inf };
+    guard(() => still(a, [z, o.dir, o.anim, o.mood, o.carry, o.role, o.skinTone] + '', /^(sit|sleep|doze|rest|idle|guard)$/.test(o.anim) ? .08 : .05, o.anim === 'sleep' ? [-116, -80, 232, 126] : [-92, -158, 184, 172], g => C.draw(g, o, R.t)));
     ctx.restore();
   }
   function drawOver(a) { // bubbles + bars above heads, drawn after all sprites
@@ -82,8 +107,10 @@ DH.Render = (() => {
   }
   function drawItem(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), d = G.def(i); if (R.ghost && R.ghost.item === i) return;
-    drawSprite(i.type, i.rot, x, y);
-    if (F.hasDynamic && F.hasDynamic(i.type)) { ctx.save(); ctx.translate(x, y); guard(() => F.drawDynamic(ctx, i.type, i.rot, R.t + i.id, { active: !!(i.cook && i.cook.phase === 'cook' && (D.recipes[i.cook.r].slow || G.cookAt(i))), paused: !!(i.cook && i.cook.phase === 'cook'), on: true })); ctx.restore(); }
+    if (F.hasDynamic && F.hasDynamic(i.type)) {
+      const paused = !!(i.cook && i.cook.phase === 'cook'), active = paused && !!(D.recipes[i.cook.r].slow || G.cookAt(i));
+      ctx.save(); ctx.translate(x, y); guard(() => still(i, [i.type, i.rot, active, paused] + '', .08, room(sprite(i.type, i.rot).box), g => { drawSprite(i.type, i.rot, 0, 0, false, g); F.drawDynamic(g, i.type, i.rot, R.t + i.id, { active, paused, on: true }); })); ctx.restore();
+    } else drawSprite(i.type, i.rot, x, y);
     if (i.dish) { icon(i.dish.bad ? 'spoiled' : i.dish.r, x, y - 52, 44); }
     if (i.cook && i.cook.phase !== 'cook') icon(i.cook.phase === 'spoiled' ? 'spoiled' : i.cook.r, x, y - 54, i.cook.phase === 'prep' ? 28 : 40);
     if (d.cat === 'table') G.VEC.forEach((v, r) => { const c = G.itemAt(i.x - v[0], i.y - v[1], 'chair'); if (c && c.rot === r && (c.food || c.dirty)) { const [px, py] = P(cx - v[0] * .22, cy - v[1] * .22, 38); icon(c.food || 'dirty_plate', px, py, 30); } });
@@ -103,7 +130,7 @@ DH.Render = (() => {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = edge[0]; ctx.fillRect(0, 0, vw, vh / 2); ctx.fillStyle = edge[1]; ctx.fillRect(0, vh / 2, vw, vh / 2);
     const sh = G.shake > 0 ? G.shake * 14 : 0; R.off += (R.offT - R.off) * Math.min(1, dt * 9); ctx.translate(vw / 2 + Math.sin(R.t * 71) * sh, vh / 2 + R.off + Math.cos(R.t * 63) * sh); ctx.scale(R.cam.z, R.cam.z); ctx.translate(-R.cam.x, -R.cam.y);
     ctx.drawImage(bg, bgInfo.x, bgInfo.y, bgInfo.w, bgInfo.h);
-    guard(() => { ctx.save(); F.drawSign(ctx, G.W(), G.H(), R.t, true); ctx.restore(); });
+    guard(() => still('sign', S.name + G.H(), .08, [-G.H() * 24 - 126, G.H() * 12 - 194, 252, 200], g => F.drawSign(g, G.W(), G.H(), R.t, true)));
     if (R.build) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(190,255,120,.45)'; ctx.beginPath(); for (let i = 0; i <= G.W(); i++) { ctx.moveTo(...P(i, 0)); ctx.lineTo(...P(i, G.H())); } for (let i = 0; i <= G.H(); i++) { ctx.moveTo(...P(0, i)); ctx.lineTo(...P(G.W(), i)); } ctx.stroke(); }
     if (R.hang || R.spot) slots().forEach(q => { if (!R.hang && R.spot.k !== q.k) return; ctx.beginPath(); [[-31, -122], [31, -122], [31, -48], [-31, -48]].forEach(p => ctx.lineTo(...onWall(q, q.x + p[0], p[1]))); ctx.closePath(); ctx.fillStyle = 'rgba(255,225,74,' + (.12 + .08 * Math.sin(R.t * 5)) + ')'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffe14a'; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -R.t * 26; ctx.stroke(); ctx.setLineDash([]); });
     S.items.forEach(i => { if (G.def(i).flat) drawItem(i); });
@@ -114,6 +141,7 @@ DH.Render = (() => {
     [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters, ...G.walkers].forEach(a => L.push({ d: a.x + a.y + .02 + (a.x >= G.W() ? .3 : 0), a }));
     [0, 1].forEach(k => L.push({ d: G.W() + G.doorY + k, p: k + 1 }));
     L.push({ d: G.W() + G.doorY + 1.01, sign: 1 });
+    lag += (Math.min(dt, .1) - lag) * .05; pace = Math.max(.5, Math.min(1, pics.size / 30)) * Math.max(1, Math.min(2, lag * 50)); if (R.t > sweepT) sweep(); // a slow phone redraws less often
     L.sort((p, q) => p.d - q.d);
     L.forEach(e => { if (e.sign) { const [x, y] = P(G.W(), G.doorY + .5); ctx.save(); ctx.translate(x, y); guard(() => F.drawOpenSign(ctx, S.open, R.t)); ctx.restore(); } else if (e.i) drawItem(e.i); else if (e.a) drawActor(e.a); else if (e.f) { const [x, y] = P(...G.center(e.f)); drawSprite(e.f.type, e.f.rot, x, y, true); } else { const [x, y] = P(G.W(), G.doorY + e.p - 1); ctx.save(); ctx.translate(x, y); guard(() => F.drawDoorPost(ctx, e.p - 1, R.t)); ctx.restore(); } });
     if (R.sel && S.items.includes(R.sel)) { const s = R.sel, [w, h] = G.foot(s.type, s.rot); tileDiamond(s.x, s.y, w, h); ctx.lineWidth = 4; ctx.strokeStyle = '#ffe14a'; ctx.setLineDash([10, 6]); ctx.lineDashOffset = -R.t * 30; ctx.stroke(); ctx.setLineDash([]); }

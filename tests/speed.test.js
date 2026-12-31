@@ -1,0 +1,21 @@
+/* Run with: node tests/speed.test.js  - people and moving furniture are redrawn a few times a second, not every frame. */
+const fs = require('fs'), path = require('path'), vm = require('vm');
+let bad = 0; const ok = (n, c) => { console.log((c ? 'PASS ' : 'FAIL ') + n); if (!c) bad++; };
+const canvas = () => { const c = { width: 0, height: 0, style: {}, addEventListener() { } }; let m = { a: 1, e: 0, f: 0 }; const st = [];
+  const g = new Proxy({}, { get: (o, k) => k === 'getTransform' ? () => ({ ...m }) : k === 'setTransform' ? (a, b, cc, d, e, f) => { m = { a, e, f }; } : k === 'translate' ? (x, y) => { m = { a: m.a, e: m.e + x * m.a, f: m.f + y * m.a }; } : k === 'scale' ? s => { m = { ...m, a: m.a * s }; } : k === 'save' ? () => st.push(m) : k === 'restore' ? () => { m = st.pop() || m; } : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8Array(w * h * 4).fill(255) }) : k === 'measureText' ? () => ({ width: 1 }) : k in o ? o[k] : () => { }, set: (o, k, v) => { o[k] = v; return true; } });
+  c.getContext = () => g; return c; };
+const w = { console, performance, Math, Date, innerWidth: 1280, innerHeight: 800, devicePixelRatio: 1, setTimeout: () => 0, clearTimeout() { }, location: {}, navigator: {}, localStorage: { getItem: () => null, setItem() { }, removeItem() { } }, document: { createElement: canvas } }; w.window = w; vm.createContext(w);
+const load = f => vm.runInContext(fs.readFileSync(path.join(__dirname, '../js/' + f + '.js'), 'utf8'), w, { filename: f });
+load('data'); load('game'); let people = 0, moving = 0; const none = () => { };
+w.DH.Chars = { draw: () => { people++; }, lift: () => 0, randomLook: () => ({ type: 'local' }) }; w.DH.Icons = { draw: none };
+w.DH.Furn = { draw: none, drawChairFront: none, drawGround: none, drawRoom: none, drawSign: none, drawOpenSign: none, drawDoorPost: none, drawDynamic: () => { moving++; }, hasDynamic: t => t.startsWith('stove'), wallSlots: () => [] };
+load('render'); const G = w.DH.Game, R = w.DH.Render; G.load(1); G.S.exp = 4; G.gridDirty = true; R.init(canvas()); R.fit();
+const add = n => { G.S.staff = Array.from({ length: n }, (_, i) => ({ id: 900 + i, kind: 'staff', cls: 'shambler', look: {}, e: 100, hunger: 0, role: 'auto', away: 0, x: 1 + i % 9, y: 1 + Math.floor(i / 9), dir: 0, anim: 'walk', at: 0 })); };
+const run = (n, dt = 1 / 60) => { people = moving = 0; for (let i = 0; i < n; i++) R.draw(dt); };
+add(40); run(60); ok('a crowd of 40 is redrawn well under half the time', people > 40 && people < 40 * 60 * .5);
+run(60); ok('everyone still gets about 20 new pictures a second', people / 40 > 12 && people / 40 < 30); ok('the stove keeps moving too', moving > 5 && moving < 40);
+G.S.staff[0].anim = 'idle'; let hit = 0; const d = w.DH.Chars.draw; w.DH.Chars.draw = (g, o) => { if (o.anim === 'idle') hit++; }; run(1); w.DH.Chars.draw = d; ok('a new pose shows at once', hit === 1);
+add(2); run(200); run(60); ok('a quiet cafe is redrawn more often', people / 2 > 25);
+run(60, 1 / 15); add(40); run(60, 1 / 15); const slow = people / 60; ok('a slow phone skips some redraws', slow < 40);
+R.cam.x += 9999; run(60); ok('people out of sight are not drawn', people === 0);
+console.log(bad ? bad + ' FAILED' : 'ALL PASS'); process.exitCode = bad ? 1 : 0;

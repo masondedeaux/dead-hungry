@@ -1685,7 +1685,7 @@ window.DH = window.DH || {};
     if (!b || b.n > 60) baked.set(L, b = forget(b)); // 60 pictures a person is plenty; start again past that
     if (!(c = b[key])) {
       c = b[key] = document.createElement('canvas'); b.n++; c.width = Math.ceil(w * r); c.height = Math.ceil(h * r);
-      g = c.getContext('2d'); g.setTransform(r, 0, 0, r, -x * r, -y * r); g.lineJoin = 'round'; g.lineCap = 'round'; paint(g);
+      g = c.getContext('2d', { willReadFrequently: true }); g.setTransform(r, 0, 0, r, -x * r, -y * r); /* kept off the graphics chip: copying it back for each picture of a person was ten times slower */ g.lineJoin = 'round'; g.lineCap = 'round'; paint(g);
     }
     ctx.drawImage(c, x, y, c.width / r, c.height / r);
   }
