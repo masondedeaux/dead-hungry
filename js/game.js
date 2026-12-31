@@ -39,8 +39,9 @@ DH.Game = (() => {
      Never rename SAVE or slotKey: players would lose their games.
      New fields: add them to fresh(); older saves pick up the default in upgrade().
      Changed or renamed fields: add MIGRATE[n] turning version n into n + 1 and raise VERSION. */
-  G.cleanName = n => (typeof n === 'string' ? n : '').replace(/[^\p{L}\p{N} '!.,-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || 'Dead Hungry';
+  G.cleanName = (n, or = 'Dead Hungry') => (typeof n === 'string' ? n : '').replace(/[^\p{L}\p{N} '!.,-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 16).trim() || or;
   G.rename = n => { G.S.name = G.cleanName(n); sfx('unlock'); G.save(); return G.S.name; };
+  G.renameZombie = (z, n) => { z.name = G.cleanName(n, z.name); sfx('unlock'); G.save(); return z.name; }; // nothing usable typed: the old name stays
   // what hangs where, from a save or from a friend: known places and known things only
   G.cleanHung = h => Object.fromEntries(Object.entries(h && typeof h === 'object' ? h : {}).filter(([k, id]) => /^[rl]\d$/.test(k) && (id === 'bare' || typeof id === 'string' && Object.keys(D.wallarts).includes(id))));
   const VERSION = 1, MIGRATE = {};
