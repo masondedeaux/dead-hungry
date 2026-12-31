@@ -1,4 +1,4 @@
-/* Checks slow dishes and the Quick, Bulk, Spicy and Fancy versions. Run: node tests/dishes.test.js
+/* Checks slow dishes and the Quick, Bulk, Spicy, Fancy and Frozen versions. Run: node tests/dishes.test.js
    The clock and the storage are stand-ins, so no real save is touched. */
 const fs = require('fs'), vm = require('vm'), path = require('path'); let bad = 0, skew = 0;
 const ok = (n, c, x = '') => { if (!c) bad++; console.log((c ? 'PASS ' : 'FAIL ') + n, x); };
@@ -36,9 +36,21 @@ const stove = P => P.G.itemsOf('stove')[0], counter = P => P.G.itemsOf('counter'
   ok('every version is worth it for every dish', pays);
   const cash = S.cash; ok('fancy costs more', G.startCook(s, 'rot_roast', 'fancy') && S.cash === cash - 1440 && s.cook.v === 'fancy'); s.cook.phase = 'ready'; G.plate(s);
   const c = counter(P); ok('the counter remembers it', c.dish.v === 'fancy' && G.findCounter('rot_roast', 'fancy') === c && G.findCounter('rot_roast') !== c); G.save(); const Q = play(P.st); ok('it survives a reload', counter(Q).dish.v === 'fancy');
-  S.stats.raidsWon = 0; S.stats.visits = 0; s.cook = null; ok('locked versions cannot be cooked', !G.startCook(s, 'rot_roast', 'fancy') && !G.startCook(s, 'rot_roast', 'frozen') && G.startCook(s, 'rot_roast', 'bulk'));
+  S.stats.raidsWon = 0; S.stats.visits = 0; s.cook = null; ok('locked versions cannot be cooked', !G.startCook(s, 'rot_roast', 'fancy') && !G.startCook(s, 'rot_roast', 'mystery') && G.startCook(s, 'rot_roast', 'bulk'));
   S.stats.visits = 3; ok('visiting friends unlocks fancy', D.versions.fancy.open(S));
-  counter(P).dish.v = 'constructor'; s.cook.v = 'frozen'; G.save(); const R = play(P.st); ok('unknown versions become plain', !counter(R).dish.v && !stove(R).cook.v && R.G.price('rot_roast', counter(R).dish.v) > 0);
+  counter(P).dish.v = 'constructor'; s.cook.v = 'mystery'; G.save(); const R = play(P.st); ok('unknown versions become plain', !counter(R).dish.v && !stove(R).cook.v && R.G.price('rot_roast', counter(R).dish.v) > 0);
+}
+{ // Frozen
+  const P = rich(play()), { G, S, D } = P, s = stove(P); S.items = S.items.filter(i => i.type !== 'fridge'); ok('no fridge, no Frozen', !G.startCook(s, 'rot_roast', 'frozen'));
+  S.items.push({ id: 9997, type: 'fridge', x: 3, y: 0, rot: 0 }); const a = G.cookInfo(s, 'rot_roast'), f = G.cookInfo(s, 'rot_roast', 'frozen'), cash = S.cash; ok('a third cheaper, twice as long, same food', f.cost === Math.round(a.cost * .67) && f.time === a.time * 2 && f.serv === a.serv && G.price('rot_roast', 'frozen') === G.price('rot_roast'));
+  let slower = true; for (const r in D.recipes) { const i = G.cookInfo(s, r), z = G.cookInfo(s, r, 'frozen'), n = D.recipes[r]; if ((z.serv * G.price(r, 'frozen') - z.cost) / z.time >= (i.serv * G.price(r) - i.cost) / i.time) slower = false; } ok('Frozen never earns faster than plain', slower);
+  ok('cooks', G.startCook(s, 'rot_roast', 'frozen') && S.cash === cash - f.cost); s.cook.phase = 'ready'; G.itemsOf('counter').forEach(c => { c.dish = null; }); G.plate(s); const cold = counter(P).dish.max; counter(P).dish = null; G.startCook(s, 'rot_roast'); s.cook.phase = 'ready'; G.plate(s); ok('keeps twice as long', cold === counter(P).dish.max * 2);
+  s.cook = null; G.startCook(s, 'mummy_ham', 'frozen'); ok('a slow dish can be frozen too', s.cook.dur === G.cookInfo(s, 'mummy_ham').time * 2 && s.cook.v === 'frozen'); G.save(); const Q = play(P.st); ok('Frozen survives a reload', stove(Q).cook.v === 'frozen');
+}
+{ // raids
+  const w = { performance }; w.window = w; vm.createContext(w); for (const f of ['data', 'game', 'raid']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'), w);
+  const { Data: D, Raid } = w.DH, odd = D.rivals.filter(v => { const c = Raid.rivals[v.id], n = c.map.join('').split('C').length - 1; return c.dishes.length !== n || c.dishes.some(d => !D.recipes[d[0]] || !(d[1] > 0)); }), dull = D.rivals.filter(v => !Raid.rivals[v.id].dishes.some(d => D.recipes[d[0]].lvl > v.lvl));
+  ok('every raid counter holds a real dish', !odd.length, odd.map(v => v.id)); ok('every restaurant can teach a dish early', !dull.length, dull.map(v => v.id));
 }
 { // a real customer pays the fancy price
   const pay = v => { const P = rich(play()), { G, S } = P; S.open = true; const got = []; G.on('served', n => got.push(n)); S.staff.forEach(z => { z.role = 'serve'; }); G.itemsOf('counter').forEach(c => { c.dish = { r: 'rot_roast', n: 500, t: 1e6, max: 1e6 }; if (v) c.dish.v = v; }); for (let i = 0; got.length < 250 && i < 60000; i++) { G.update(.1); S.staff.forEach(z => { z.e = 100; z.hunger = 0; }); S.messes = []; G.itemsOf('chair').forEach(c => { c.dirty = false; }); S.rep = 60; } return [got.reduce((x, y) => x + y, 0) / got.length, got.length]; };

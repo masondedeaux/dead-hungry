@@ -243,7 +243,7 @@ DH.Game = (() => {
   G.findCounter = (r, v) => { const cs = items('counter'); return cs.find(c => c.dish && c.dish.r === r && c.dish.v === v && !c.dish.bad && c.dish.n < 150) || cs.find(c => !c.dish); };
   // put n portions on a counter that findCounter picked
   const putDish = (ct, r, v, n) => {
-    const max = (D.recipes[r].keep || 260) * (def(ct).fresh || 1) * freshMul();
+    const max = (D.recipes[r].keep || 260) * (ver(v).keep || 1) * (def(ct).fresh || 1) * freshMul();
     if (ct.dish) { ct.dish.n += n; ct.dish.t = Math.max(ct.dish.t, max * .8); } else { ct.dish = { r, n, t: max, max }; if (v) ct.dish.v = v; }
   };
   G.plate = (stove) => {

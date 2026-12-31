@@ -37,8 +37,8 @@ const finish = P => { P.S.review.tasks.forEach(t => { const k = P.D.review.tasks
   const w = { Path2D: class { addPath() { } } }; w.window = w; vm.createContext(w); for (const f of ['data', 'art-icons', 'art-furniture']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../js', f + '.js'), 'utf8'), w);
   const { Data: D, Furn, Icons } = w.DH, no = Object.keys(D.furniture).filter(k => !Furn.ids.includes(k)), nd = Object.keys(D.recipes).filter(k => !Icons.has(k));
   ok('every piece of furniture has a drawing', !no.length, no.join()); ok('every dish has a drawing', !nd.length, nd.join());
-  const art = fs.readFileSync(path.join(__dirname, '../js/art-furniture.js'), 'utf8'), ns = [...Object.keys(D.floors).slice(1), ...Object.keys(D.walls).slice(1)].filter(k => !art.includes('st === \'' + k + '\''));
-  ok('every floor and wall has a drawing', !ns.length, ns.join()); const own = [D.floors, D.walls, D.windows].flatMap(Object.keys); ok('floors, walls and windows never share a name in the save', new Set(own).size === own.length);
+  const art = fs.readFileSync(path.join(__dirname, '../js/art-furniture.js'), 'utf8'), ns = [...Object.keys(D.floors).slice(1), ...Object.keys(D.walls).slice(1), ...Object.keys(D.windows).slice(1)].filter(k => !art.includes('st === \'' + k + '\''));
+  ok('every floor, wall and window has a drawing', !ns.length, ns.join()); const own = [D.floors, D.walls, D.windows].flatMap(Object.keys); ok('floors, walls and windows never share a name in the save', new Set(own).size === own.length);
 }
 
 { // sets
