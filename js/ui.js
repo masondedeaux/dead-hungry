@@ -4,7 +4,7 @@ DH.UI = (() => {
   const G = DH.Game, D = DH.Data, R = DH.Render, I = DH.Icons, C = DH.Chars, $ = s => document.querySelector(s), U = {};
   const ic = (id, s = 32) => `<img class="ic" draggable="false" alt="" style="width:${s}px;height:${s}px" src="${I.url(id, 96)}">`;
   const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(2) + 'M' : n >= 1e5 ? Math.floor(n / 1000) + 'k' : Math.floor(n).toLocaleString('en-US');
-  const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+  const mmss = s => { s = Math.max(0, Math.ceil(s)); if (s >= 3600) { const m = Math.ceil(s / 60); return Math.floor(m / 60) + 'h' + (m % 60 ? ' ' + m % 60 + 'm' : ''); } return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   const urls = {};
   const canvasUrl = (key, size, f) => { if (urls[key]) return urls[key]; const c = document.createElement('canvas'); c.width = c.height = size * 2; const g = c.getContext('2d'); g.scale(2, 2); g.translate(size / 2, size / 2); try { f(g); } catch (e) { console.warn(key, e); } return urls[key] = c.toDataURL(); };
   const furnUrl = (t, rot = 0) => canvasUrl('f' + t + rot, 100, g => { const d = D.furniture[t], s = d.w ? .72 : .82; g.translate(0, d.flat ? 0 : 26); g.scale(s, s); DH.Furn.draw(g, t, rot); if (DH.Furn.hasDynamic(t)) DH.Furn.drawDynamic(g, t, rot, 1, { active: false, on: true }); });
@@ -73,6 +73,9 @@ DH.UI = (() => {
     return (o.todo.length ? '<h4>Friends are hungry</h4><div class="jobs">' + o.todo.map(q => { const p = G.favourPay(q.r), h = Math.min(n, G.portions(q.r)); return `<div class="job">${ic(q.r, 58)}<div><h3>${q.name}</h3><p>Wants ${n} portions of ${D.recipes[q.r].name}</p>${jobPay({ cash: p.cash, xp: p.xp })}</div>${btn('ofill:' + q.id, canFill(q) ? 'Send ' + n : h + ' / ' + n + ' ready', 'green sm', !canFill(q) || Net.busy)}${btn('odrop:' + q.id, 'No thanks', 'purple sm', Net.busy)}</div>`; }).join('') + '</div>' : '')
       + (o.mine.length ? '<h4>You are waiting for</h4>' + o.mine.map(q => `<p class="rlog">${D.recipes[q.r].name} from <b>${q.name}</b></p>`).join('') : '');
   }
+  // the version picked in the cook book, or none. It stays picked until the player changes it
+  const verOn = () => G.S.tut >= 90 && D.versions[tab.ver] && D.versions[tab.ver].open(G.S) ? tab.ver : undefined;
+  const verBar = () => { const on = verOn(), row = (k, n, lock) => btn('ver:' + k, (lock ? ic('lock', 16) : '') + n, (k === (on || '') ? 'green' : 'purple') + ' sm', lock); return G.S.tut < 90 || G.S.level < 5 ? '' : `<div class="vers">${row('', 'Plain')}${Object.entries(D.versions).map(([k, v]) => row(k, v.name, !v.open(G.S))).join('')}<small>${on ? D.versions[on].desc : 'Pick a version, then a dish.'}</small></div>`; };
   const views = {
     order(c) {
       const f = Net.cafes[c]; if (!f) return views.friends(); const l = Object.keys(D.recipes).filter(r => G.canAsk(r, f.level)).sort((a, b) => G.known(a) - G.known(b) || D.recipes[b].lvl - D.recipes[a].lvl);
@@ -81,9 +84,9 @@ DH.UI = (() => {
     recipes(stove) {
       const tabs = stove || G.S.tut < 90 ? null : [['book', 'Cook Book', 'recipes'], ['cater', 'Catering', G.S.level < D.catering.lvl ? 'lock' : 'gift']]; if (tabs && tab.recipes === 'cater') return cater(tabs);
       const S = G.S, l = Object.entries(D.recipes).sort((a, b) => (!!a[1].ingr - !!b[1].ingr) || a[1].lvl - b[1].lvl);
-      return { title: stove ? 'What\'s Cooking?' : 'Cook Book', icon: 'recipes', tabs, cur: tabs ? 'book' : '', body: `<div class="ingr">${Object.keys(D.ingredients).map(k => `<span>${ic(k, 28)}${S.ingr[k] || 0}</span>`).join('')}<small>Ingredients come from raids</small></div><div class="grid recipes">` + l.map(([k, r]) => {
-        const lock = !G.known(k), inf = stove ? G.cookInfo(stove, k) : { time: r.time, serv: r.serv }, miss = r.ingr && Object.keys(r.ingr).some(g => (S.ingr[g] || 0) < r.ingr[g]), rev = inf.serv * G.price(k);
-        return `<div class="card ${lock ? 'locked' : ''} ${r.ingr ? 'special' : ''}"><div class="dish">${ic(k, 74)}</div><h3>${r.name}</h3><p>${lock ? 'Unlocks at level ' + r.lvl + (stealable.has(k) ? ', or steal the recipe' : '') : r.desc}</p>${S.learned[k] && S.level < r.lvl ? '<i class="own">Stolen</i>' : ''}<div class="stats"><span>${ic('clock', 17)}${mmss(inf.time)}</span><span>${ic('drumstick', 17)}${inf.serv}</span><span>${ic('coin', 17)}$${G.price(k)} each</span><span>${ic('xp', 17)}${r.xp}</span></div>${lock ? '' : starRow(k)}${r.ingr ? `<div class="need">${Object.entries(r.ingr).map(([g, n]) => `<span class="${(S.ingr[g] || 0) < n ? 'bad' : ''}">${ic(g, 20)}${n}</span>`).join('')}</div>` : ''}<div class="profit">Sells for $${fmt(rev)}</div>${lock ? `<div class="btn off">${ic('lock', 20)} Level ${r.lvl}</div>` : stove ? btn('cook:' + k, 'Cook ' + cost(r.cost), 'green', S.cash < r.cost || miss) : btn('cookany:' + k, 'Cook ' + cost(r.cost), 'green', S.cash < r.cost || miss)}</div>`;
+      return { title: stove ? 'What\'s Cooking?' : 'Cook Book', icon: 'recipes', tabs, cur: tabs ? 'book' : '', body: `<div class="ingr">${Object.keys(D.ingredients).map(k => `<span>${ic(k, 28)}${S.ingr[k] || 0}</span>`).join('')}<small>Ingredients come from raids</small></div>${verBar()}<div class="grid recipes">` + l.map(([k, r]) => {
+        const lock = !G.known(k), v = verOn(), inf = G.cookInfo(stove, k, v), miss = r.ingr && Object.keys(r.ingr).some(g => (S.ingr[g] || 0) < r.ingr[g]), rev = inf.serv * G.price(k, v);
+        return `<div class="card ${lock ? 'locked' : ''} ${r.ingr ? 'special' : ''}"><div class="dish">${ic(k, 74)}</div><h3>${G.dishName(k, v)}</h3><p>${lock ? 'Unlocks at level ' + r.lvl + (stealable.has(k) ? ', or steal the recipe' : '') : r.desc}</p>${S.learned[k] && S.level < r.lvl ? '<i class="own">Stolen</i>' : r.slow ? '<i class="own">Cooks by itself</i>' : ''}<div class="stats"><span>${ic('clock', 17)}${mmss(inf.time)}</span><span>${ic('drumstick', 17)}${inf.serv}</span><span>${ic('coin', 17)}$${G.price(k, v)} each</span><span>${ic('xp', 17)}${inf.xp}</span></div>${lock ? '' : starRow(k)}${r.ingr ? `<div class="need">${Object.entries(r.ingr).map(([g, n]) => `<span class="${(S.ingr[g] || 0) < n ? 'bad' : ''}">${ic(g, 20)}${n}</span>`).join('')}</div>` : ''}<div class="profit">Sells for $${fmt(rev)}</div>${lock ? `<div class="btn off">${ic('lock', 20)} Level ${r.lvl}</div>` : stove ? btn('cook:' + k, 'Cook ' + cost(inf.cost), 'green', S.cash < inf.cost || miss) : btn('cookany:' + k, 'Cook ' + cost(inf.cost), 'green', S.cash < inf.cost || miss)}</div>`;
       }).join('') + '</div>' };
     },
     build() {
@@ -169,7 +172,7 @@ DH.UI = (() => {
   U.popup = html => { queue.push(html); nextPop(); };
   function nextPop() { if (popped || !queue.length || scene) return; popped = true; const next = queue.shift(), html = typeof next === 'function' ? next() : next; if (!html) { popped = false; return nextPop(); } $('#modal').innerHTML = `<div class="rays"></div><div class="mwin">${html}</div>`; $('#modal').hidden = false; }
   const closePop = () => { popped = false; $('#modal').hidden = true; $('#modal').innerHTML = ''; nextPop(); };
-  let fridgeSeen = '', fridgeTap = 0; const fridgeWait = () => { const t = performance.now(); if (t - fridgeTap < 600) return true; fridgeTap = t; return false; }; // rows move up after a choice, so ignore the second half of a double tap
+  let fridgeSeen = '', lastTap = 0; const tapWait = () => { const t = performance.now(); if (t - lastTap < 600) return true; lastTap = t; return false; }; // rows move up after a choice, so ignore the second half of a double tap
   const fridgeKey = () => G.S.fridge.map(d => d.r + d.n + !!G.findCounter(d.r) + G.canLearn(d.r)).join(); // redraw the open fridge when a counter frees up
   // serve, learn or keep each stolen dish. Decided rows stay in place, so a double tap never hits the next dish
   let picks = [], pickTitle = '';
@@ -244,9 +247,9 @@ DH.UI = (() => {
     if (m) return G.tapClean(m);
     if (!i) { const q = hit.tile; if (q && G.S.tut >= 90 && q[1] === G.doorY && q[0] >= G.W() - 1 && q[0] <= G.W()) G.toggleOpen(); return; }
     const c = i.cook, cat = G.def(i).cat;
-    if (c) { if (c.phase === 'ready') G.plate(i); else if (c.phase === 'spoiled') G.toss(i); else if (c.phase === 'prep') { G.beginStove(i); emitTut('prep'); } else { const z = G.cookAt(i); U.toast({ msg: `${D.recipes[c.r].name}: ${mmss(c.dur - c.t)} left. ${z ? z.name + ' is cooking it.' : i.claim ? 'A cook is on the way.' : 'Paused until a zombie is free to cook.'}`, icon: z ? 'clock' : 'role_cook' }); } return; }
+    if (c) { if (c.phase === 'ready') G.plate(i); else if (c.phase === 'spoiled') G.toss(i); else if (c.phase === 'prep') { G.beginStove(i); emitTut('prep'); } else { const z = G.cookAt(i); U.toast({ msg: `${G.dishName(c.r, c.v)}: ${mmss(c.dur - c.t)} left. ${D.recipes[c.r].slow ? 'It cooks by itself, even while the game is closed.' : z ? z.name + ' is cooking it.' : i.claim ? 'A cook is on the way.' : 'Paused until a zombie is free to cook.'}`, icon: z || D.recipes[c.r].slow ? 'clock' : 'role_cook' }); } return; }
     if (cat === 'stove') return U.open('recipes', i);
-    if (i.dish) { if (i.dish.bad) G.toss(i); else U.toast({ msg: `${i.dish.n} servings of ${D.recipes[i.dish.r].name}, fresh for ${mmss(i.dish.t)}`, icon: i.dish.r }); return; }
+    if (i.dish) { if (i.dish.bad) G.toss(i); else U.toast({ msg: `${i.dish.n} servings of ${G.dishName(i.dish.r, i.dish.v)}, fresh for ${mmss(i.dish.t)}`, icon: i.dish.r }); return; }
     if (i.dirty) return G.tapClean(i);
     if (cat === 'table') { const ch = G.VEC.map((v, r) => G.itemAt(i.x - v[0], i.y - v[1], 'chair')).find((c, r) => c && c.rot === r && c.dirty); if (ch) return G.tapClean(ch); }
     if (G.def(i).store) return U.open('fridge');
@@ -275,8 +278,9 @@ DH.UI = (() => {
       case 'pause': paused = !paused; G.sfx('click'); return;
       case 'speed': S.set.speed = S.set.speed % 3 + 1; G.sfx('click'); if (panel === 'settings') render(); return;
       case 'goal': if (!G.claimGoal(+b)) U.toast({ msg: 'Not done yet: ' + D.goals[+b].t, icon: 'goal' }); else { const g = D.goals[+b]; U.toast({ msg: `Objective complete! ${g.cash ? '+$' + g.cash : ''} ${g.brains ? '+' + g.brains + ' brains' : ''} ${g.xp ? '+' + g.xp + ' XP' : ''}`, icon: 'gift', kind: 'gold' }); } return;
-      case 'cook': if (G.startCook(panelArg, b)) { U.close(); emitTut('cook'); } return;
-      case 'cookany': { const st = G.itemsOf('stove').find(i => !i.cook); if (!st) { G.sfx('error'); return U.toast({ msg: 'Every stove is busy. Buy another in Build!', icon: 'stove', kind: 'bad' }); } if (G.startCook(st, b)) { U.toast({ msg: D.recipes[b].name + ' is on the stove', icon: b }); render(); emitTut('cook'); } return; }
+      case 'ver': { const v = D.versions[b]; if (v && !v.open(S)) return U.toast({ msg: `${v.name} dishes: ${v.how}.`, icon: 'lock' }); tab.ver = b; G.sfx('click'); return render(); }
+      case 'cook': if (G.startCook(panelArg, b, verOn())) { U.close(); emitTut('cook'); } return;
+      case 'cookany': { const st = G.itemsOf('stove').find(i => !i.cook); if (!st) { G.sfx('error'); return U.toast({ msg: 'Every stove is busy. Buy another in Build!', icon: 'stove', kind: 'bad' }); } const v = tab.recipes === 'cater' ? undefined : verOn(); if (G.startCook(st, b, v)) { U.toast({ msg: G.dishName(b, v) + ' is on the stove', icon: b }); render(); emitTut('cook'); } return; }
       case 'buy': { const p = G.priceOf(b); if (!S.inv[b] && S[p.cur] < p.n) { G.sfx('error'); return U.toast({ msg: 'You need ' + (p.cur === 'cash' ? '$' + fmt(p.n - S.cash) + ' more' : (p.n - S.brains) + ' more brains'), icon: p.cur === 'cash' ? 'cash' : 'brain', kind: 'bad' }); } G.sfx('click'); return startGhost(b); }
       case 'style': G.setStyle(b, c); return render();
       case 'expand': G.expand(); return render();
@@ -294,13 +298,13 @@ DH.UI = (() => {
       case 'infect': if (G.infect(panelArg)) { U.close(); emitTut('infect'); } else if (!G.canInfect(panelArg)) U.close(); return;
       case 'team': { const id = +c, t = tab.team || []; tab.team = t.includes(id) ? t.filter(x => x !== id) : t.length < 6 ? [...t, id] : t; G.sfx('click'); return render(); }
       case 'raid': return startRaid(b);
-      case 'perk': G.buyPerk(b); return render(); case 'prem': if (G.buyPremium(b) && b === 'rush') U.close(); else render(); return;
+      case 'perk': G.buyPerk(b); return render(); case 'prem': if (tapWait()) return; if (G.buyPremium(b) && b === 'rush') U.close(); else render(); return;
       case 'tog': S.set[b] = !S.set[b]; applySet(); G.save(); return render();
       case 'save': if (G.save(true)) U.toast({ msg: 'Game saved', icon: 'check' }); return; case 'reset': tab.sure = true; return render(); case 'reset!': if (!S.online) return G.reset(); G.noSave = true; Net.forget(G.slot).then(G.reset); return;
       case 'retut': U.close(); S.tut = 0; S.open = true; tutShow(); return;
       case 'pop': G.sfx('click'); return closePop(); case 'lootserve': return decide(b); case 'lootlearn': return decide(b, 'learn'); case 'lootkeep': return decide(b, 'keep');
-      case 'fridgeserve': { if (fridgeWait()) return; const o = G.serveLoot(b, 'fridge'); if (!o && S.fridge.some(d => d.r === b)) { G.sfx('error'); U.toast({ msg: 'No free counter! Buy one in Build.', icon: 'warning', kind: 'bad' }); } else if (o) U.toast({ msg: `${o.n} portions of ${D.recipes[b].name} are on the counter`, icon: b }); return render(); }
-      case 'fridgelearn': if (fridgeWait()) return; if (G.learnLoot(b, 'fridge')) U.toast({ msg: `You learned <b>${D.recipes[b].name}</b>!`, icon: b, kind: 'gold' }); return render(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return;
+      case 'fridgeserve': { if (tapWait()) return; const o = G.serveLoot(b, 'fridge'); if (!o && S.fridge.some(d => d.r === b)) { G.sfx('error'); U.toast({ msg: 'No free counter! Buy one in Build.', icon: 'warning', kind: 'bad' }); } else if (o) U.toast({ msg: `${o.n} portions of ${D.recipes[b].name} are on the counter`, icon: b }); return render(); }
+      case 'fridgelearn': if (tapWait()) return; if (G.learnLoot(b, 'fridge')) U.toast({ msg: `You learned <b>${D.recipes[b].name}</b>!`, icon: b, kind: 'gold' }); return render(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return;
       case 'start': return start(+b);
       case 'del': if (delArm === +b) { if (G.slots()[b - 1].online) Net.forget(+b); G.deleteSlot(+b); delArm = 0; } else delArm = +b; return slotPicker();
       case 'door': G.toggleOpen(); return;

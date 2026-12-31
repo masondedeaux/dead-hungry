@@ -21,7 +21,19 @@ DH.Data = (() => {
     grave_banquet:   { name: 'Grave Banquet',       lvl: 28, cost: 3200, time: 420, serv: 120, price: 62, xp: 760, spoil: 480, desc: 'Dress code: buried in your best.' },
     ghost_curry:     { name: 'Ghost Pepper Curry',  lvl: 3,  cost: 60,   time: 30,  serv: 20, price: 18, xp: 40,  spoil: 160, ingr: { ghost_pepper: 1 }, desc: 'So hot you leave your body.' },
     truffle_brain:   { name: 'Truffled Brain',      lvl: 5,  cost: 130,  time: 45,  serv: 24, price: 28, xp: 80,  spoil: 160, ingr: { grave_truffle: 2 }, desc: 'Pretentious, yet mindless.' },
-    midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' }
+    midnight_feast:  { name: 'Midnight Feast',      lvl: 8,  cost: 320,  time: 90,  serv: 40, price: 45, xp: 200, spoil: 300, ingr: { ghost_pepper: 1, grave_truffle: 1, moon_salt: 1 }, desc: 'A banquet for the recently departed.' },
+    // slow dishes: they simmer without a cook, on real time, also while the game is closed. `slow` is how many batches one counts for in stars, `keep` the seconds it stays fresh on a counter
+    swamp_stew:      { name: 'Slow Swamp Stew',     lvl: 5,  cost: 380,  time: 1800,  serv: 80,  price: 13, xp: 100,  spoil: 7200, slow: 2,  keep: 3600, desc: 'Ready in half an hour. The frog says sooner.' },
+    crypt_brisket:   { name: 'Crypt Brisket',       lvl: 9,  cost: 1000, time: 7200,  serv: 130, price: 20, xp: 220,  spoil: 7200, slow: 3,  keep: 3600, desc: 'Two hours in the smoke, two hundred years in the ground.' },
+    midnight_pudding: { name: 'Overnight Ooze Pudding', lvl: 13, cost: 2100, time: 28800, serv: 200, price: 26, xp: 450, spoil: 7200, slow: 5, keep: 3600, desc: 'Put it on before bed. It will still be moving.' },
+    mummy_ham:       { name: 'Day-Dead Ham',        lvl: 17, cost: 4300, time: 86400, serv: 320, price: 34, xp: 1200, spoil: 7200, slow: 10, keep: 3600, desc: 'Wrapped for a whole day. Unwrapped by nobody.' }
+  };
+  // dish versions: every number multiplies the plain dish. `eat` is how long customers sit over it. `open` reads the save, so nothing extra is stored
+  const versions = {
+    quick: { name: 'Quick', time: .75, cost: 1.25, serv: 1, price: 1,    xp: .8,  eat: 1,  color: '#8fe0ff', desc: 'Ready 25% sooner, costs a bit more.',             how: 'Reach level 5',                                   open: S => S.level >= 5 },
+    bulk:  { name: 'Bulk',  time: 1.6, cost: 2,    serv: 2, price: 1,    xp: 1.6, eat: 1,  color: '#c8ff6a', desc: 'Twice the food for twice the cost. Takes longer.', how: 'Reach level 8',                                   open: S => S.level >= 8 },
+    spicy: { name: 'Spicy', time: 1,   cost: 1.2,  serv: 1, price: 1.1,  xp: 1,   eat: .6, color: '#ff9a62', desc: 'Sells for 10% more, and customers eat faster.',    how: 'Win 3 raids',                                     open: S => (S.stats.raidsWon || 0) >= 3 },
+    fancy: { name: 'Fancy', time: 1.25, cost: 1.6, serv: 1, price: 1.35, xp: 1.2, eat: 1,  color: '#ffe27a', desc: 'Sells for 35% more. Costs more and takes longer.', how: 'Win 10 raids, or collect 3 tips by visiting friends', open: S => (S.stats.raidsWon || 0) >= 10 || (S.stats.visits || 0) >= 3 }
   };
   // stolen dishes can teach their recipe this many levels before it unlocks. Higher values let raids skip the levelling
   const learnEarly = 3;
@@ -190,9 +202,9 @@ DH.Data = (() => {
     bunks:   { name: 'Staff Bunks',     icon: 'staff',     max: 5, cost: 350, mult: 2.4, desc: '+1 zombie employee slot per level.' }
   };
   const premium = {
-    energy:  { name: 'Lightning Rod', icon: 'bolt',      brains: 3,  desc: 'Fully re-energise and feed every zombie.' },
+    energy:  { name: 'Lightning Rod', icon: 'bolt',      brains: 3,  desc: 'Wake, feed and fully re-energise every zombie.' },
     rush:    { name: 'Rush Hour',     icon: 'speed3',    brains: 4,  desc: 'Triple customers for 60 seconds.' },
-    instant: { name: 'Hellfire',      icon: 'stove',     brains: 2,  desc: 'Finish everything on every stove right now.' },
+    instant: { name: 'Hellfire',      icon: 'stove',     brains: 2,  desc: 'Finish every stove right now. Slow dishes jump ahead 30 minutes.' },
     cash_s:  { name: 'Grave Robbery', icon: 'cash',      brains: 5,  desc: 'Cash, scaled to your level.' },
     crate:   { name: 'Coffin Crate',  icon: 'gift',      brains: 10, desc: 'Random ingredients, decor and cash.' }
   };
@@ -244,5 +256,5 @@ DH.Data = (() => {
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+  return { recipes, versions, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
 })();

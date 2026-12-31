@@ -81,7 +81,7 @@ DH.Render = (() => {
   function drawItem(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), d = G.def(i); if (R.ghost && R.ghost.item === i) return;
     drawSprite(i.type, i.rot, x, y);
-    if (F.hasDynamic && F.hasDynamic(i.type)) { ctx.save(); ctx.translate(x, y); guard(() => F.drawDynamic(ctx, i.type, i.rot, R.t + i.id, { active: !!(i.cook && i.cook.phase === 'cook' && G.cookAt(i)), paused: !!(i.cook && i.cook.phase === 'cook'), on: true })); ctx.restore(); }
+    if (F.hasDynamic && F.hasDynamic(i.type)) { ctx.save(); ctx.translate(x, y); guard(() => F.drawDynamic(ctx, i.type, i.rot, R.t + i.id, { active: !!(i.cook && i.cook.phase === 'cook' && (D.recipes[i.cook.r].slow || G.cookAt(i))), paused: !!(i.cook && i.cook.phase === 'cook'), on: true })); ctx.restore(); }
     if (i.dish) { icon(i.dish.bad ? 'spoiled' : i.dish.r, x, y - 52, 44); }
     if (i.cook && i.cook.phase !== 'cook') icon(i.cook.phase === 'spoiled' ? 'spoiled' : i.cook.r, x, y - 54, i.cook.phase === 'prep' ? 28 : 40);
     if (d.cat === 'table') G.VEC.forEach((v, r) => { const c = G.itemAt(i.x - v[0], i.y - v[1], 'chair'); if (c && c.rot === r && (c.food || c.dirty)) { const [px, py] = P(cx - v[0] * .22, cy - v[1] * .22, 38); icon(c.food || 'dirty_plate', px, py, 30); } });
@@ -89,10 +89,10 @@ DH.Render = (() => {
   function itemOver(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), c = i.cook;
     if (c) {
-      if (c.phase === 'cook') { const idle = !i.claim; bar(x, y - 96, 52, 9, c.t / c.dur, idle ? '#a9a2b5' : '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); if (idle) { const by = y - 128 + Math.sin(R.t * 3) * 3; bubble(x, by, 15); icon('role_cook', x, by, 22); } const s = Math.ceil(c.dur - c.t); text(s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
-      else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon(G.findCounter(c.r) ? 'check' : 'warning', x + 15, by - 13, 18); }
+      if (c.phase === 'cook') { const idle = !i.claim && !D.recipes[c.r].slow; bar(x, y - 96, 52, 9, c.t / c.dur, idle ? '#a9a2b5' : '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); if (idle) { const by = y - 128 + Math.sin(R.t * 3) * 3; bubble(x, by, 15); icon('role_cook', x, by, 22); } const s = Math.ceil(c.dur - c.t); text(s > 5940 ? Math.ceil(s / 3600) + 'h' : s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
+      else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon(G.findCounter(c.r, c.v) ? 'check' : 'warning', x + 15, by - 13, 18); }
     } else if (G.def(i).cat === 'stove' && !R.build) { const by = y - 92 + Math.sin(R.t * 2.5 + i.id) * 3; bubble(x, by, 15); icon('plus', x, by, 20); }
-    if (i.dish) { const low = i.dish.t / i.dish.max; if (i.dish.bad) { bubble(x, y - 98, 16, '#c9e79a'); icon('trash', x, y - 98, 22); } else { text('' + i.dish.n, x + 15, y - 38, 14, '#fff'); if (low < .4) bar(x, y - 80, 34, 5, low / .4, '#9bd14a'); } }
+    if (i.dish) { const low = i.dish.t / i.dish.max; if (i.dish.bad) { bubble(x, y - 98, 16, '#c9e79a'); icon('trash', x, y - 98, 22); } else { text('' + i.dish.n, x + 15, y - 38, 14, '#fff'); if (i.dish.v) text(D.versions[i.dish.v].name, x, y - 24, 11, D.versions[i.dish.v].color); if (low < .4) bar(x, y - 80, 34, 5, low / .4, '#9bd14a'); } }
   }
   function tileDiamond(x, y, w = 1, h = 1) { const a = P(x, y), b = P(x + w, y), c = P(x + w, y + h), d = P(x, y + h); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); }
 
