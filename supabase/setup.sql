@@ -47,6 +47,8 @@ create table if not exists private.orders (
 );
 create index if not exists orders_asker on private.orders (asker, asker_slot, asked_at);
 create index if not exists orders_cook on private.orders (cook, cook_slot, asked_at);
+-- food a friend sent without being asked. It is stored as an order that was filled right away
+alter table private.orders add column if not exists gift boolean not null default false;
 alter table private.orders enable row level security;
 alter table private.cafes enable row level security;
 alter table private.raids enable row level security;
@@ -158,9 +160,9 @@ begin
   if not found then return jsonb_build_object('error', 'gone'); end if;
   if c.owner = me then return jsonb_build_object('error', 'own'); end if;
   select greatest(0, coalesce(ceil(extract(epoch from max(asked_at) + interval '20 hours' - now())), 0))::int into w
-  from private.orders where asker = me and asker_slot = p_slot and cook = c.owner and cook_slot = c.slot;
+  from private.orders where asker = me and asker_slot = p_slot and cook = c.owner and cook_slot = c.slot and not gift;
   if w > 0 then return jsonb_build_object('error', 'wait', 'wait', w); end if;
-  if (select count(*) from private.orders where asker = me and asked_at > now() - interval '20 hours') >= 36 then
+  if (select count(*) from private.orders where asker = me and not gift and asked_at > now() - interval '20 hours') >= 36 then
     return jsonb_build_object('error', 'limit'); end if;
   if (select count(*) from private.orders where cook = c.owner and cook_slot = c.slot and filled_at is null and closed_at is null
       and asked_at > now() - interval '3 days') >= 12 then return jsonb_build_object('error', 'full'); end if;
@@ -176,7 +178,7 @@ language plpgsql security definer set search_path = '' as $$
 declare me uuid := auth.uid();
 begin
   if me is null then raise exception 'sign in first'; end if;
-  return jsonb_build_object(
+  return jsonb_build_object('gifts', true,
     'todo', coalesce((select jsonb_agg(to_jsonb(t) order by t.at) from (
       select id, asker_name as name, recipe, asked_at as at from private.orders
       where cook = me and cook_slot = p_slot and filled_at is null and closed_at is null and asked_at > now() - interval '3 days'
@@ -185,6 +187,33 @@ begin
       select id, cook_name as name, recipe, filled_at is not null as done, asked_at as at from private.orders
       where asker = me and asker_slot = p_slot and closed_at is null and (filled_at is not null or asked_at > now() - interval '3 days')
       order by (filled_at is not null) desc, asked_at limit 20) t), '[]'::jsonb));
+end $$;
+
+-- give food to a friend: once every 20 hours for each cafe. Sending the same id again gives the same answer
+create or replace function public.gift_send(p_slot int, p_code text, p_recipe text, p_id uuid) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare me uuid := auth.uid(); mine private.cafes; c private.cafes; w int;
+begin
+  if me is null then raise exception 'sign in first'; end if;
+  if p_id is null or p_recipe is null or p_recipe !~ '^[a-z_]{3,24}$' then raise exception 'bad gift'; end if;
+  perform pg_advisory_xact_lock(hashtextextended(me::text, 0));
+  if exists (select 1 from private.orders where id = p_id) then
+    if exists (select 1 from private.orders where id = p_id and cook = me and cook_slot = p_slot and gift) then return jsonb_build_object('ok', true); end if;
+    raise exception 'bad gift'; end if;
+  select * into mine from private.cafes where owner = me and slot = p_slot;
+  if not found then return jsonb_build_object('error', 'offline'); end if;
+  select * into c from private.cafes where code = p_code;
+  if not found then return jsonb_build_object('error', 'gone'); end if;
+  if c.owner = me then return jsonb_build_object('error', 'own'); end if;
+  perform pg_advisory_xact_lock(hashtextextended('gift' || c.owner::text, 0));
+  select greatest(0, coalesce(ceil(extract(epoch from max(asked_at) + interval '20 hours' - now())), 0))::int into w
+  from private.orders where cook = me and cook_slot = p_slot and asker = c.owner and asker_slot = c.slot and gift;
+  if w > 0 then return jsonb_build_object('error', 'wait', 'wait', w); end if;
+  if (select count(*) from private.orders where asker = c.owner and asker_slot = c.slot and gift and closed_at is null) >= 8 then
+    return jsonb_build_object('error', 'full'); end if;
+  insert into private.orders (id, asker, asker_slot, asker_name, cook, cook_slot, cook_name, recipe, filled_at, gift)
+  values (p_id, c.owner, c.slot, c.name, me, p_slot, mine.name, p_recipe, now(), true);
+  return jsonb_build_object('ok', true);
 end $$;
 
 -- send the food for an order made to your own cafe. Asking again gives the same answer, in case the first reply got lost
@@ -230,10 +259,10 @@ end $$;
 -- only signed-in players may call these (guests count as signed in)
 revoke all on function public.cafe_save(int, text, int, jsonb), public.cafe_get(int, text[]), public.raid_start(int, text),
   public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int),
-  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]) from public, anon;
+  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]), public.gift_send(int, text, text, uuid) from public, anon;
 grant execute on function public.cafe_save(int, text, int, jsonb), public.cafe_get(int, text[]), public.raid_start(int, text),
   public.raid_finish(uuid, boolean, int), public.raid_inbox(int, timestamptz), public.cafe_newcode(int), public.cafe_delete(int),
-  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]) to authenticated;
+  public.order_ask(int, text, text), public.order_list(int), public.order_fill(int, uuid), public.order_decline(int, uuid), public.order_take(int, uuid[]), public.gift_send(int, text, text, uuid) to authenticated;
 
 commit;
 notify pgrst, 'reload schema';

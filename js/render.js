@@ -76,18 +76,18 @@ DH.Render = (() => {
   function bubble(x, y, r, col = '#fffbe9') { ctx.fillStyle = col; ctx.strokeStyle = OUT; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.arc(x, y, r, Math.PI * .62, Math.PI * 2.38); ctx.lineTo(x, y + r + 8); ctx.closePath(); ctx.fill(); ctx.stroke(); }
 
   function drawActor(a) {
-    const [x, y] = P(a.x, a.y), z = a.kind === 'staff', S = G.S; let up = 0;
+    const [x, y] = P(a.x, a.y), z = a.kind === 'staff', S = G.S, live = a.me && !D.chefs[a.av].cls; let up = 0;
     if (z && a.inBed) up = 24;
     ctx.save(); ctx.translate(x, y - up);
     if (R.hover === a || (R.selActor === a)) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.fillStyle = z ? 'rgba(150,255,90,.45)' : 'rgba(255,220,90,.45)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = z ? '#b9ff6a' : '#ffe27a'; ctx.stroke(); ctx.restore(); }
     if (a.prime && !z) { ctx.save(); ctx.scale(1, .5); ctx.rotate(R.t); ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 3; ctx.setLineDash([9, 8]); ctx.beginPath(); ctx.arc(0, 0, 28, 0, 7); ctx.stroke(); ctx.restore(); }
     if (a.hurt > 0) ctx.translate(Math.sin(R.t * 60) * 3, 0);
-    const o = { look: a.look, zombie: z, dir: a.dir, anim: a.anim, phase: a.at, mood: a.mood || (z && a.e < 20 ? 'ok' : 'happy'), carry: a.carry || null, role: z ? a.role : null, skinTone: a.cls, infect: a.inf };
-    guard(() => still(a, [z, o.dir, o.anim, o.mood, o.carry, o.role, o.skinTone] + '', /^(sit|sleep|doze|rest|idle|guard)$/.test(o.anim) ? .08 : .05, o.anim === 'sleep' ? [-116, -80, 232, 126] : [-92, -158, 184, 172], g => C.draw(g, o, R.t)));
+    const o = { look: a.look, zombie: z && !live, dir: a.dir, anim: a.anim, phase: a.at, mood: a.mood || (z && a.e < 20 ? 'ok' : 'happy'), carry: a.carry || null, role: a.me ? 'cook' : z ? a.role : null, skinTone: a.me ? D.chefs[a.av].cls : a.cls, infect: a.inf };
+    guard(() => still(a, [z, a.av, o.dir, o.anim, o.mood, o.carry, o.role, o.skinTone] + '', /^(sit|sleep|doze|rest|idle|guard)$/.test(o.anim) ? .08 : .05, o.anim === 'sleep' ? [-116, -80, 232, 126] : [-92, -158, 184, 172], g => C.draw(g, o, R.t)));
     ctx.restore();
   }
   function drawOver(a) { // bubbles + bars above heads, drawn after all sprites
-    const [x, y0] = P(a.x, a.y), z = a.kind === 'staff', y = y0 - (a.inBed ? 0 : DH.Chars.lift(a.look, a.role)); // clear of tall hats and hair
+    const [x, y0] = P(a.x, a.y), z = a.kind === 'staff', y = y0 - (a.inBed ? 0 : DH.Chars.lift(a.look, a.me ? 'cook' : a.role)); // clear of tall hats and hair
     if (a.kind === 'customer' && a.state === 'wait') {
       const by = y - 130 + Math.sin(R.t * 3 + a.id) * 2, hot = a.pat < .3;
       bubble(x + 20, by, 17, hot && Math.sin(R.t * 12) > 0 ? '#ffb1a0' : '#fffbe9'); icon(a.crave || 'role_serve', x + 20, by, 27); if (a.crave) icon('heart', x + 34, by - 13, 13);
@@ -95,6 +95,7 @@ DH.Render = (() => {
     }
     if (a.kind === 'customer' && a.state === 'dash') icon('warning', x, y - 120 + Math.sin(R.t * 9) * 4, 30);
     if (a.kind === 'hunter' && a.state !== 'out') bar(x, y - 110, 44, 7, a.hp / a.maxhp, '#ff5a4a');
+    if (a.me) { ctx.save(); ctx.translate(x, y - 116 + Math.sin(R.t * 2.5) * 2); ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(8, -6); ctx.lineTo(0, 5); ctx.closePath(); ctx.fillStyle = '#ffe14a'; ctx.lineJoin = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.stroke(); ctx.fill(); ctx.restore(); } // this one is you
     if (z) {
       const zz = R.cam.z > .62;
       if (a.anim === 'doze') { ctx.save(); ctx.translate(x + 22, y - 125 + Math.sin(R.t * 1.5 + a.id) * 1.5); ctx.fillStyle = '#f4fbff'; ctx.strokeStyle = OUT; ctx.lineWidth = 2; rr(-17, -10, 34, 20, 3); ctx.fill(); ctx.stroke(); text('Zzz', 0, 1, 13, '#3f86a8', 0.01); ctx.restore(); }
@@ -121,6 +122,7 @@ DH.Render = (() => {
       if (c.phase === 'cook') { const idle = !i.claim && !D.recipes[c.r].slow; bar(x, y - 96, 52, 9, c.t / c.dur, idle ? '#a9a2b5' : '#ff9a2e'); icon(c.r, x - 34, y - 92, 24); if (idle) { const by = y - 128 + Math.sin(R.t * 3) * 3; bubble(x, by, 15); icon('role_cook', x, by, 22); } const s = Math.ceil(c.dur - c.t); text(s > 5940 ? Math.ceil(s / 3600) + 'h' : s > 99 ? Math.ceil(s / 60) + 'm' : s + 's', x + 2, y - 107, 11, '#fff'); }
       else { const b = Math.abs(Math.sin(R.t * 4)) * 7, by = y - 108 - (c.phase === 'ready' ? b : 0); bubble(x, by, 20, c.phase === 'spoiled' ? '#c9e79a' : c.phase === 'ready' ? '#fff3a8' : '#fffbe9'); icon(c.phase === 'ready' ? c.r : c.phase === 'spoiled' ? 'trash' : 'clock', x, by, 30); if (c.phase === 'ready') icon(G.findCounter(c.r, c.v) ? 'check' : 'warning', x + 15, by - 13, 18); }
     } else if (G.def(i).gift && !R.build && G.giftReady()) { const by = y - 126 + Math.sin(R.t * 3) * 4; bubble(x, by, 19, '#fff3a8'); icon('gift', x, by, 28);
+    } else if (!R.build && G.def(i).income && i.till >= G.tillMax(i) * .2) { const full = i.till >= G.tillMax(i), by = y - 118 + Math.sin(R.t * (full ? 6 : 2.5) + i.id) * 3; bubble(x, by, full ? 18 : 14, full ? '#fff3a8' : '#fffbe9'); icon('cash', x, by, full ? 27 : 20);
     } else if (G.def(i).cat === 'stove' && !R.build) { const by = y - 92 + Math.sin(R.t * 2.5 + i.id) * 3; bubble(x, by, 15); icon('plus', x, by, 20); }
     if (i.dish) { const low = i.dish.t / i.dish.max; if (i.dish.bad) { bubble(x, y - 98, 16, '#c9e79a'); icon('trash', x, y - 98, 22); } else { text('' + i.dish.n, x + 15, y - 38, 14, '#fff'); if (i.dish.v) text(D.versions[i.dish.v].name, x, y - 24, 11, D.versions[i.dish.v].color); if (low < .4) bar(x, y - 80, 34, 5, low / .4, '#9bd14a'); } }
   }
@@ -139,7 +141,7 @@ DH.Render = (() => {
     // depth sorted entities
     const L = [];
     S.items.forEach(i => { if (G.def(i).flat) return; const [a, b] = G.center(i); L.push({ d: a + b, i }); if (G.def(i).cat === 'chair' && i.rot >= 2 && i.user) L.push({ d: a + b + .03, f: i }); });
-    [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters, ...G.walkers].forEach(a => L.push({ d: a.x + a.y + .02 + (a.x >= G.W() ? .3 : 0), a }));
+    [...G.crew().filter(z => z.away <= 0), ...G.customers, ...G.hunters, ...G.walkers].forEach(a => L.push({ d: a.x + a.y + .02 + (a.x >= G.W() ? .3 : 0), a }));
     [0, 1].forEach(k => L.push({ d: G.W() + G.doorY + k, p: k + 1 }));
     L.push({ d: G.W() + G.doorY + 1.01, sign: 1 });
     lag += (Math.min(dt, .1) - lag) * .05; pace = Math.max(.5, Math.min(1, pics.size / 30)) * Math.max(1, Math.min(2, lag * 50)); if (R.t > sweepT) sweep(); // a slow phone redraws less often
@@ -154,7 +156,7 @@ DH.Render = (() => {
     }
     // overlays
     if (!R.build) { S.items.forEach(itemOver); }
-    [...G.customers, ...S.staff.filter(z => z.away <= 0), ...G.hunters].forEach(drawOver);
+    [...G.customers, ...G.crew().filter(z => z.away <= 0), ...G.hunters].forEach(drawOver);
     G.fx.forEach(f => {
       const k = f.t / f.life, [x, y] = P(f.x, f.y, f.z);
       if (f.k === 'text') { const e = Math.min(1, f.t * 6), yy = y - k * 38; ctx.globalAlpha = k > .7 ? (1 - k) / .3 : 1; text(f.text, x + (f.icon ? 10 : 0), yy, 15 * (.6 + .4 * e) + (e < 1 ? 4 * e : 0), f.color || '#fff'); if (f.icon) { const w = ctx.measureText(f.text).width; icon(f.icon, x - w / 2 - 4, yy, 20); } ctx.globalAlpha = 1; }
@@ -173,9 +175,9 @@ DH.Render = (() => {
   const wallAt = (wx, wy) => slots().find(q => { const x = q.side === 'l' ? wx + G.H() * 48 : wx, y = wy - onWall(q, x, 0)[1]; return Math.abs(x - q.x) < 34 && y > -128 && y < -42; });
   const pick = R.pick = (sx, sy) => {
     const [wx, wy] = toWorld(sx, sy), S = G.S, out = []; if (R.hang) return { wall: wallAt(wx, wy) };
-    if (!R.build) [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters].forEach(a => { const [x, y] = P(a.x, a.y), h = a.inBed ? 24 : 0; if (Math.abs(wx - x) < 22 && wy > y - 98 - h - DH.Chars.lift(a.look, a.role) && wy < y + 8) out.push({ d: a.x + a.y + (a.kind === 'hunter' || a.state === 'dash' || a.rage ? 9 : .4), a }); });
+    if (!R.build) [...G.crew().filter(z => z.away <= 0), ...G.customers, ...G.hunters].forEach(a => { const [x, y] = P(a.x, a.y), h = a.inBed ? 24 : 0; if (Math.abs(wx - x) < 22 && wy > y - 98 - h - DH.Chars.lift(a.look, a.me ? 'cook' : a.role) && wy < y + 8) out.push({ d: a.x + a.y + (a.kind === 'hunter' || a.state === 'dash' || a.rage ? 9 : .4), a }); });
     const [tx, ty] = toTile(sx, sy), fx = Math.floor(tx), fy = Math.floor(ty);
-    if (!R.build) S.items.forEach(i => { if (!i.cook && !i.dish && G.def(i).cat !== 'stove') return; const [x, y] = P(...G.center(i)); if (Math.abs(wx - x) < 27 && wy > y - 128 && wy < y + 12) out.push({ d: G.center(i)[0] + G.center(i)[1], i }); });
+    if (!R.build) S.items.forEach(i => { if (!i.cook && !i.dish && !i.till && G.def(i).cat !== 'stove') return; const [x, y] = P(...G.center(i)); if (Math.abs(wx - x) < 27 && wy > y - 128 && wy < y + 12) out.push({ d: G.center(i)[0] + G.center(i)[1], i }); });
     if (out.length) { out.sort((p, q) => q.d - p.d); return out[0].a ? { actor: out[0].a } : { item: out[0].i }; }
     const m = S.messes.find(m => m.x === fx && m.y === fy); if (m && !R.build) return { mess: m };
     const hit = l => l.map(i => { const [w, h] = G.foot(i.type, i.rot), [cx, cy] = G.center(i), [x, y] = P(cx, cy); const on = tx >= i.x && ty >= i.y && tx < i.x + w && ty < i.y + h; const tall = Math.abs(wx - x) < 30 && wy > y - 66 && wy < y + 18; return on || tall ? { i, s: (on ? 3 : 0) + (cx + cy) * .5 } : null; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
@@ -198,7 +200,7 @@ DH.Render = (() => {
     const moveGhost = (cx, cy) => { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [tx, ty] = toTile(cx, cy); g.x = Math.max(0, Math.min(G.W() - w, Math.floor(tx - (w - 1) / 2))); g.y = Math.max(0, Math.min(G.H() - h, Math.floor(ty - (h - 1) / 2))); };
     cv.addEventListener('pointermove', e => {
       const p = ps.get(e.pointerId);
-      if (!p) { if (e.pointerType === 'mouse') { const k = pick(e.clientX, e.clientY); R.hover = k.actor || null; cv.style.cursor = k.actor || k.mess || k.wall || (k.item && (R.build || k.item.cook || k.item.dish || k.item.dirty || G.def(k.item).cat === 'stove')) ? 'pointer' : 'grab'; if (R.ghost && !R.ghost.pinned) moveGhost(e.clientX, e.clientY); } return; }
+      if (!p) { if (e.pointerType === 'mouse') { const k = pick(e.clientX, e.clientY); R.hover = k.actor || null; cv.style.cursor = k.actor || k.mess || k.wall || (k.item && (R.build || k.item.cook || k.item.dish || k.item.dirty || k.item.till || G.def(k.item).cat === 'stove')) ? 'pointer' : 'grab'; if (R.ghost && !R.ghost.pinned) moveGhost(e.clientX, e.clientY); } return; }
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; ps.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
       if (ps.size === 2) { const [a, b] = [...ps.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) R.zoom(n / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = n; return; }
       if (moved < 7) return;

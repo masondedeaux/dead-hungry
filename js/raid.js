@@ -83,7 +83,7 @@ DH.Raid = (() => {
       S.open = open; const spots = open.filter(o => o.d > 2), used = [];
       cfg.staff.forEach((m, i) => {
         const at = spots.map(o => [o, i ? Math.min(3.5, ...used.map(u => dist(u, o))) * 2 + o.d * .15 : o.d]).sort((a, b) => b[1] - a[1])[0][0]; used.push(at); spots.splice(spots.indexOf(at), 1);
-        const f = { k: i ? 'cook' : 'boss', zed: true, x: at.x + .5, y: at.y + .5, dir: 1, hx: at.x + .5, hy: at.y + .5, boss: !i, name: m.name, look: m.look, cls: m.cls, pw: m.pw }; S.foes.push(f); if (!i) S.boss = f;
+        const f = { k: i ? 'cook' : 'boss', zed: true, x: at.x + .5, y: at.y + .5, dir: 1, hx: at.x + .5, hy: at.y + .5, boss: !i, name: m.name, look: m.look, cls: m.cls, pw: m.pw, human: m.human }; S.foes.push(f); if (!i) S.boss = f;
       });
       S.items.filter(i => i.chair && VEC.some(v => S.items.some(t => t.type.startsWith('table') && t.x === i.x + v[0] && t.y === i.y + v[1]))).slice(0, 8).forEach(c => { if (Math.random() < .6) guest(c); });
     }
@@ -92,7 +92,7 @@ DH.Raid = (() => {
     const all6 = S.foes.reduce((a, f) => a + (f.pw || 0), 0); // friends' zombies each bring their own power
     S.foes.forEach((f, i) => { const u = f.pw ? f.pw / all6 : f.boss ? .34 : .66 * (f.chef ? 1.3 : 1) / units; Object.assign(f, { max: power * HP * u, dps: power * (f.pw ? u : f.boss ? .32 : .68 * (f.chef ? 1.3 : 1) / units), rate: f.boss ? 1.3 : 1, spd: f.boss ? cfg.bossSpd || 1.35 : 1.55, id: i, cd: rnd(0, .5), at: rnd(0, 5), anim: f.boss || f.zed ? 'idle' : 'cook', hits: 0 }); f.hp = f.max; });
     opt.team.forEach((m, i) => {
-      const cl = DH.Data.classes[m.cls] || {}, br = m.cls === 'bruiser' ? 1.35 : cl.dmg || 1, max = (m.en * 2 + m.str + m.spd) * HP * (cl.hp || 1);
+      const cl = DH.Data.classes[m.cls] || {}, br = m.cls === 'bruiser' ? 1.35 : cl.dmg || 1, max = (m.en * 2 + m.str + m.spd) * HP * (cl.hp || 1) * (m.vigor || 1);
       S.zs.push({ k: 'z', id: m.id, name: m.name, look: m.look, cls: m.cls, max, hp: Math.max(1, max * clamp(m.e, 5, 100) / 100), dps: (m.str * 3 + m.spd) * br, rate: .85, spd: 1.35 + Math.min(10, m.spd) * .11 + (m.cls === 'runner' ? .3 : m.cls === 'werewolf' ? .6 : 0), leech: cl.leech || 0, x: W + 2 + (i % 2) * .8, y: clamp(DY + .5 + (i % 2 ? -1 : 1) * (.6 + i * .45), .4, H - .4), dir: 2, delay: i * .55, cd: 0, at: i, anim: 'idle', munch: 0, order: null, auto: null, think: 0 });
     });
 
@@ -151,7 +151,7 @@ DH.Raid = (() => {
     function zombie(z, dt) {
       if (z.ko) return; if ((z.delay -= dt) > 0) { z.anim = 'idle'; return; }
       if (z.munch > 0) {
-        z.anim = 'fight'; if ((z.munch -= dt) > 0) return; const f = z.food, pay = Math.round(base * (f.k === 'cust' ? .04 : f.boss ? .15 : .06)); S.eaten++; S.cash += pay; S.ev('cash', z, pay); heal(z, f.k === 'cust' ? .12 : .2); z.food = null; if (f.boss) S.finish(true); return;
+        z.anim = 'fight'; if ((z.munch -= dt) > 0) return; const f = z.food, pay = Math.round(base * (f.k === 'cust' ? .04 : f.boss ? .15 : .06)); S.eaten++; z.ate = (z.ate || 0) + 1; S.cash += pay; S.ev('cash', z, pay); heal(z, f.k === 'cust' ? .12 : .2); z.food = null; if (f.boss) S.finish(true); return;
       }
       if (z.order && !valid(z.order)) z.order = null; const o = z.order; z.prog = 0;
       if (o && o.k === 'steal') {
@@ -180,7 +180,7 @@ DH.Raid = (() => {
     }
     S.finish = (win, retreated) => {
       if (S.over || S.won && !win) return; // once the boss is down only a win counts
-      S.over = { win: !!win, retreated: !!retreated, team: S.zs.map(z => ({ id: z.id, e: z.ko ? 0 : clamp(Math.round(z.hp / z.max * 100), 1, 100), ko: !!z.ko })), stolen: S.stolen.map(s => ({ r: s.r, n: s.n })), eaten: S.eaten, cash: S.cash };
+      S.over = { win: !!win, retreated: !!retreated, team: S.zs.map(z => ({ id: z.id, e: z.ko ? 0 : clamp(Math.round(z.hp / z.max * 100), 1, 100), ko: !!z.ko, ate: z.ate || 0 })), stolen: S.stolen.map(s => ({ r: s.r, n: s.n })), eaten: S.eaten, cash: S.cash };
       S.ev('over', S.over);
     };
     const all = [...S.zs, ...S.foes, ...S.custs];
@@ -284,7 +284,7 @@ DH.Raid = (() => {
       if (a.zed && !a.dead && !mark && !opt.visit) { ctx.save(); ctx.scale(1, .5); ctx.beginPath(); ctx.arc(0, 0, a.boss ? 40 : 27, 0, 7); ctx.fillStyle = 'rgba(255,70,50,.28)'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = '#ff5a4a'; ctx.stroke(); ctx.restore(); } // red ring: not one of yours
       if (a.hurt > 0 && !a.ko) ctx.translate(Math.sin(t * 60) * 3, 0); const s = a.boss && !opt.visit ? 1.35 : 1; ctx.scale(s, s); if (a.dead) ctx.globalAlpha = clamp(1.2 - a.fade, 0, 1);
       if (a.boss && cfg.crab) { if (a.dead) { ctx.translate(0, -30); ctx.rotate(Math.PI); ctx.translate(0, 10); } crab(a); }
-      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z' || !!a.zed, dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' || opt.visit ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
+      else guard(() => C.draw(ctx, { look: a.look, zombie: a.k === 'z' || !!a.zed && !a.human, dir: a.dir, anim: a.dead ? 'sleep' : a.anim, phase: a.at, mood: a.k === 'z' || opt.visit ? 'happy' : 'angry', role: null, skinTone: a.cls }, t));
       ctx.restore(); if (a.munch > 0) { const k = (t * 5) % 1; ctx.fillStyle = '#d8362e'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x + Math.cos(i * 1.9) * 26 * k, y - 30 - Math.sin(k * 3) * 16 + i * 3, 3.2 * (1 - k), 0, 7); ctx.fill(); } }
     }
     function over(a) {

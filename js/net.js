@@ -41,7 +41,7 @@ DH.Net = (() => {
   N.snapshot = S => ({
     v: 1, exp: S.exp, floor: S.floor, wall: S.wall, win: S.window, hung: S.hung,
     items: S.items.slice(0, 225).map(i => i.dish && !i.dish.bad && i.dish.n > 0 ? [i.type, i.x, i.y, i.rot, i.dish.r, Math.min(40, i.dish.n)] : [i.type, i.x, i.y, i.rot]),
-    staff: [...S.staff].sort((a, b) => G.might(b) - G.might(a)).slice(0, 6).map(z => ({ n: z.name, c: z.cls, p: Math.round(G.might(z)), l: z.look }))
+    staff: [...S.staff].sort((a, b) => G.might(b) - G.might(a)).slice(0, 6).map(z => ({ n: z.name, c: z.cls, p: Math.round(G.might(z)), l: z.look })).concat(S.chef ? [{ n: S.chef.name, c: D.chefs[S.chef.av].cls || 'chef', p: D.chefs[S.chef.av].def, l: S.chef.look, h: D.chefs[S.chef.av].cls ? 0 : 1 }] : []) // the chef comes last: an older copy of the game reads only the first six
   });
 
   /* ---------- someone else's cafe: trust nothing ---------- */
@@ -62,7 +62,7 @@ DH.Net = (() => {
       if (taken[key] || (!f.flat && x === w - 1 && y === DOOR)) return null; taken[key] = 1;
       return { type: i[0], x, y, rot: int(i[3], 0, 3), cat: f.cat, flat: !!f.flat, dish: f.cat === 'counter' && has(D.recipes, i[4]) && typeof i[5] === 'number' && i[5] > 0 ? { r: i[4], n: int(i[5], 1, 40) } : null };
     }).filter(Boolean);
-    const staff = (Array.isArray(d.staff) ? d.staff : []).filter(z => z && typeof z === 'object').slice(0, 6).map(z => { const c = pick(D.classes, z.c, 'shambler'); return { name: G.cleanName(z.n), cls: c, pw: int(z.p, 4, 130), look: cleanLook(z.l, c) }; }).sort((a, b) => b.pw - a.pw);
+    const staff = (Array.isArray(d.staff) ? d.staff : []).filter(z => z && typeof z === 'object').slice(0, 7).map(z => { const c = pick(D.classes, z.c, 'shambler'); return { name: G.cleanName(z.n), cls: c, pw: int(z.p, 4, 130), look: cleanLook(z.l, c), human: z.h === 1 }; }).sort((a, b) => b.pw - a.pw);
     if (!staff.length) staff.push({ name: 'Night Shift', cls: 'shambler', pw: 10, look: cleanLook(null, 'shambler') });
     return { w, h, door: DOOR, floor: pick(D.floors, d.floor, 'cracked'), wall: pick(D.walls, d.wall, 'rundown'), win: pick(D.windows, d.win, 'boarded'), hung: G.cleanHung(d.hung), sign: '#7be04a', zeds: true, items, staff, stove: (items.find(i => i.cat === 'stove') || {}).type };
   };
@@ -93,12 +93,12 @@ DH.Net = (() => {
   const foodBack = r => { G.S.sending = null; G.gainDish(r, D.favour.n); G.save(); N.onback(); };
   async function orders(S) {
     if (S.sending && !filling) { // the game closed in the middle of a delivery: ask the server how it ended
-      const q = S.sending; filling = true; try { const ok = await rpc('order_fill', { p_slot: G.slot, p_id: q.id }) === true; settled.add(q.id); S.sending = null; if (ok) G.favourDone(q.r); else foodBack(q.r); } catch (e) { if (e.status !== 404) throw e; } finally { filling = false; }
+      const q = S.sending; filling = true; try { const ok = await rpc('order_fill', { p_slot: G.slot, p_id: q.id }) === true; settled.add(q.id); S.sending = null; if (ok && q.gift) { S.gifted[q.gift] = Date.now(); G.giftDone(q.r); } else if (ok) G.favourDone(q.r); else foodBack(q.r); } catch (e) { if (e.status !== 404) throw e; } finally { filling = false; }
     }
     let o; try { o = await rpc('order_list', { p_slot: G.slot }); } catch (e) { if (e.status !== 404) throw e; N.orders = null; return; }
     const old = N.orders, list = l => (Array.isArray(l) ? l : []).filter(q => q && typeof q.id === 'string' && has(D.recipes, q.recipe)).slice(0, 20).map(q => ({ id: q.id, name: G.cleanName(q.name), r: q.recipe, done: q.done === true })), mine = list(o && o.mine), todo = list(o && o.todo).filter(q => !settled.has(q.id)), got = mine.filter(q => q.done), fresh = got.filter(q => !S.gotOrders.includes(q.id));
     fresh.forEach(q => { G.gainDish(q.r, D.favour.n); S.gotOrders.push(q.id); }); S.gotOrders = S.gotOrders.slice(-60);
-    N.orders = { todo, mine: mine.filter(q => !q.done) }; const kept = !fresh.length || G.save(); N.onorders(todo.filter(q => !old || !old.todo.some(p => p.id === q.id)), fresh);
+    N.orders = { todo, mine: mine.filter(q => !q.done), gifts: !!o && o.gifts === true }; const kept = !fresh.length || G.save(); N.onorders(todo.filter(q => !old || !old.todo.some(p => p.id === q.id)), fresh);
     const junk = (o && Array.isArray(o.todo) ? o.todo : []).filter(q => q && typeof q.id === 'string' && !has(D.recipes, q.recipe)).slice(0, 12); // nobody can see or cook these, so do not let them fill the list
     for (const q of junk) await rpc('order_decline', { p_slot: G.slot, p_id: q.id });
     if (got.length && kept) await rpc('order_take', { p_slot: G.slot, p_ids: got.map(q => q.id) });
@@ -138,6 +138,19 @@ DH.Net = (() => {
       foodBack(q.r); if (ok === null) throw bad; drop(id); return 'That order is gone. You kept the food.';
     }).then(error => ({ error, paid }));
   };
+  // food for a friend that they did not ask for. The id is made here, so sending again after a lost reply cannot give it twice
+  const newId = () => { const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; const h = [...b].map(v => v.toString(16).padStart(2, '0')).join(''); return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-'); };
+  N.gift = (c, r) => run(async () => {
+    const S = G.S, f = N.cafes[c], n = D.favour.n; if (!f || !has(D.recipes, r)) return 'You cannot send that.'; if (G.gaveTo(c)) return 'You already gave them something today.'; if (filling || S.sending) return 'Still working on it...'; if (G.portions(r) < n) return `You need ${n} portions of ${D.recipes[r].name} on your counters.`;
+    await upload(S); filling = true; G.takePortions(r, n); const id = newId(); S.sending = { id, r, gift: c }; G.save(); let o = null, bad;
+    const go = async () => { for (let i = 0; i < 3 && !o; i++) { try { o = await rpc('gift_send', { p_slot: G.slot, p_code: c, p_recipe: r, p_id: id }); } catch (e) { bad = e; if (e.status) break; await new Promise(q => setTimeout(q, 1200)); } } };
+    await go(); if (o && o.error === 'offline') { try { sent = ''; await upload(S); o = null; await go(); } catch (e) { bad = e; } }
+    filling = false; if (o && o.ok) { S.sending = null; S.gifted[c] = Date.now(); G.giftDone(r); return; }
+    if (!o && !(bad.status < 500)) return 'No answer yet. Your food is on its way, and we will check again soon.';
+    foodBack(r); if (!o) { if (bad.status === 404) return 'Gifts are not switched on yet. You kept the food.'; throw bad; }
+    if (o.error === 'wait') S.gifted[c] = Date.now() - 72e6 + int(o.wait, 1, DAY) * 1000; G.save();
+    return ({ wait: 'You already gave them something today.', gone: 'That café is not online any more.', own: 'That is your own café!', full: 'They have too much food waiting. Try later.' }[o.error] || 'You cannot send that right now.') + ' You kept the food.';
+  });
   N.decline = id => run(async () => { await rpc('order_decline', { p_slot: G.slot, p_id: id }); drop(id); });
   // resolves to { id, rival } or { error }
   N.start = async c => {

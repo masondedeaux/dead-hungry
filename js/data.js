@@ -194,13 +194,15 @@ DH.Data = (() => {
     fridge_lab:    { name: 'Specimen Fridge',  cat: 'appliance', cost: 9000, lvl: 19, charm: 16, max: 3, store: 6, desc: 'Keeps 6 stolen dishes fresh for later. All food spoils 35% slower.' },
     fridge_space:  { name: 'Cryo Pod',         cat: 'appliance', cost: 16000, lvl: 26, charm: 22, max: 3, store: 8, desc: 'Keeps 8 stolen dishes fresh for later. All food spoils 35% slower.' },
     fridge_magic:  { name: 'Magic Fridge',     cat: 'appliance', brains: 30, lvl: 1, charm: 12, max: 1, store: 4, gift: true, desc: 'One free random dish every day! Also keeps 4 dishes fresh for later.' },
-    vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 3, desc: 'Earns $3 every 20 seconds.' },
+    vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 3, desc: 'Fills with $3 every 20 seconds. Tap to empty it.' },
     jukebox:       { name: 'Boo-kbox',         cat: 'appliance', cost: 750, lvl: 5, charm: 6, max: 2, desc: 'All customers wait 20% longer.' },
-    arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 7, desc: 'Earns $7 every 20 seconds.' },
-    arcade_space:  { name: 'Brain Invaders',   cat: 'appliance', cost: 7500,lvl: 19, charm: 26, income: 14, desc: 'Earns $14 every 20 seconds.' },
+    arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 7, desc: 'Fills with $7 every 20 seconds. Tap to empty it.' },
+    slots:         { name: 'Lucky Organs',     cat: 'appliance', cost: 3400,lvl: 12, charm: 15, income: 10, desc: 'Fills with $10 every 20 seconds. Tap to empty it.' },
+    arcade_space:  { name: 'Brain Invaders',   cat: 'appliance', cost: 7500,lvl: 19, charm: 26, income: 14, desc: 'Fills with $14 every 20 seconds. Tap to empty it.' },
+    atm:           { name: 'Automated Terror Machine', cat: 'appliance', cost: 14000,lvl: 24, charm: 20, income: 20, desc: 'Fills with $20 every 20 seconds. Tap to empty it.' },
     plant_dead:    { name: 'Dead Plant',       cat: 'decor',  cost: 35,   lvl: 1, charm: 2, desc: 'Low maintenance.' },
     rug_blood:     { name: 'Mystery Stain',    cat: 'decor',  cost: 45,   lvl: 1, charm: 2, flat: true, desc: 'Ketchup. Let us say ketchup.' },
-    barrel_toxic:  { name: 'Toxic Barrel',     cat: 'decor',  cost: 80,   lvl: 2, charm: 3, desc: 'Ambient lighting.' },
+    barrel_toxic:  { name: 'Toxic Barrel',     cat: 'decor',  cost: 80,   lvl: 2, charm: 3, rest: 1, desc: 'Resting zombies recover 10% faster. Up to 3 count.' },
     candles:       { name: 'Seance Candles',   cat: 'decor',  cost: 110,  lvl: 2, charm: 4, desc: 'Romantic. Haunted.' },
     lamp_lantern:  { name: 'Grave Lantern',    cat: 'decor',  cost: 160,  lvl: 3, charm: 5, desc: 'Lights the way out.' },
     rug_web:       { name: 'Web Rug',          cat: 'decor',  cost: 180,  lvl: 3, charm: 6, flat: true, desc: 'Ties the tomb together.' },
@@ -308,6 +310,7 @@ DH.Data = (() => {
     embalmer:  { name: 'Embalmer',   color: '#8fd0d8', perk: 'Tires 40% slower.' },
     gutbuster: { name: 'Gutbuster',  color: '#e09a3e', perk: 'Cooks 50% faster.' },
     star:      { name: 'Dead Star',  color: '#c083f0', perk: 'Customers served pay 30% more.' },
+    chef:      { name: 'Chef',       color: '#f3c89a', perk: 'You! Never tired, never hungry, never raids.' },
     // rare monsters, bought with Brains only. pow = raid power, hp and dmg = raid health and damage
     skeleton:  { name: 'Skeleton',   color: '#e8e2d0', rare: true, perk: 'Never gets hungry. No stomach, no snacks.' },
     witch:     { name: 'Witch',      color: '#7fae3f', rare: true, perk: 'Cooks twice as fast, in any job.' },
@@ -364,6 +367,22 @@ DH.Data = (() => {
     commando:  { name: 'Commando',    lvl: 13, w: 1.5, cls: 'bruiser', st: [6, 7, 7], pay: 1.5, pat: 1.3, cost: 2200, repx: 2 },
     sumo:      { name: 'Sumo Wrestler', lvl: 14, w: 2, cls: 'gutbuster', st: [3, 9, 6], pay: 1, pat: 1.4, cost: 1900 },
     stunt:     { name: 'Rocket Rider', lvl: 15, w: 1.5, cls: 'runner', st: [9, 5, 6], pay: 2,  pat: .9,  cost: 2400, repx: 2 }
+  };
+  // zombies learn by working. need: experience in total for a level. energy: how much more a zombie can take for each level, in percent
+  const growth = { max: 10, need: l => 15 * (l - 1) * (l - 1), energy: 3, serve: 1, clean: 1, cook: 4, raid: 8, win: 8, bite: 2 };
+  // leave the rivals alone for `after` seconds of play and one of them takes `share` of your customers, until you win a raid there or `stay` seconds pass
+  const poach = { lvl: 4, after: 1200, stay: 900, share: .25 };
+  // a cash machine is full after this many payments. While the game is closed it fills at `away` of the speed
+  const till = { ticks: 45, away: .25 };
+  const locker = { size: 6 };
+  // who the player can be. def: how well they guard the cafe when a friend raids it. cls: the kind of zombie, none for people. seed: always the same face
+  const chefLvl = 3; // the player gets a chef from this level on
+  const chefPay = .7; // what customers served by the chef pay. Keeps earnings where they were before there was a chef
+  const chefs = {
+    home: { name: 'Home Cook', type: 'local', lvl: 1, def: 6, seed: .35 }, head: { name: 'Head Chef', type: 'chef', lvl: 1, def: 6, seed: .55 }, nana: { name: 'Nana', type: 'granny', lvl: 1, def: 6, seed: .4 }, hip: { name: 'Barista', type: 'hipster', lvl: 1, def: 6, seed: .2 },
+    goth: { name: 'Night Cook', type: 'goth', lvl: 3, def: 8, seed: .4 }, punk: { name: 'Pan Punk', type: 'punk', lvl: 6, def: 10, seed: .6 }, pirate: { name: 'Galley Cook', type: 'pirate', lvl: 9, def: 12, seed: .7 }, star: { name: 'TV Chef', type: 'celeb', lvl: 12, def: 12, seed: .3 },
+    zhome: { name: 'Rotten Cook', type: 'local', cls: 'shambler', lvl: 2, def: 12, seed: .6 }, zchef: { name: 'Grave Gourmet', type: 'chef', cls: 'gutbuster', lvl: 5, def: 20, seed: .7 }, zbuild: { name: 'Mason of Meat', type: 'builder', cls: 'bruiser', lvl: 8, def: 30, seed: .5 },
+    zfire: { name: 'Flame Grilled', type: 'firefighter', cls: 'bruiser', lvl: 12, def: 42, seed: .6 }, zlucha: { name: 'El Carnicero', type: 'lucha', cls: 'bruiser', lvl: 16, def: 54, seed: .5 }, zviking: { name: 'Beard of Doom', type: 'viking', cls: 'bruiser', lvl: 20, def: 66, seed: .6 }
   };
   const names = ['Mortimer','Gladys','Rotley','Bess','Fester','Doris','Igor','Moldred','Stan','Wilma','Clot','Pustina','Gus','Agnes','Rigor','Hazel','Boyd','Ghoulia','Earl','Maude','Gorey','Phlegm','Lurch','Bridget','Decayla','Norm','Zelda','Hank','Coffina','Creaky','Dreadrick','Ada','Limpy','Marrow','Tibia','Skully','Barnaby','Crispin','Ooze','Petra','Mildew','Otis','Fern','Scabby Abby','Tomb','Urna','Vince','Wanda','Dug','Annie Mated'];
   const roles = {
@@ -495,5 +514,5 @@ DH.Data = (() => {
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, versions, learnEarly, mastery, books, bookPay, catering, favour, ingredients, furniture, floors, walls, windows, wallarts, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, review, daily, sets, goals, achievements, xpNeed };
+  return { recipes, versions, learnEarly, mastery, books, bookPay, catering, favour, ingredients, furniture, floors, walls, windows, wallarts, expansions, classes, monsters, growth, poach, till, locker, chefLvl, chefPay, chefs, customers, names, roles, rivals, perks, premium, review, daily, sets, goals, achievements, xpNeed };
 })();
