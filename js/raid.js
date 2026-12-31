@@ -220,7 +220,7 @@ DH.Raid = (() => {
   /* ---------- view ---------- */
   function start(cv, opt, onDone) {
     const S = Sim(opt), F = DH.Furn, C = DH.Chars, I = DH.Icons, cfg = S.cfg, W = S.W, H = S.H, ctx = cv.getContext('2d'), P = (x, y, z = 0) => [(x - y) * 48, (x + y) * 24 - z];
-    const cam = { x: 0, y: 0, z: 1 }, fx = [], loot = [], btns = []; let vw = 0, vh = 0, sl = 0, dpr = 1, t = 0, last = 0, raf = 0, dead = false, sent = false, sel = null, shake = 0, hint = 9, endT = 0, bg = null, bgBox = null, drag = null, panT = 0, cashShown = 0;
+    const cam = { x: 0, y: 0, z: 1 }, fx = [], loot = [], btns = []; let vw = 0, vh = 0, sl = 0, dpr = 1, t = 0, last = 0, raf = 0, dead = false, sent = false, sel = null, shake = 0, fought = false, taught = 0, hint = 9, endT = 0, bg = null, bgBox = null, drag = null, panT = 0, cashShown = 0;
     const play = n => { if (DH.Audio) DH.Audio.play(n); }, guard = f => { ctx.save(); try { f(); } catch (e) { if (!guard.w) { guard.w = 1; console.warn('raid draw', e); } } ctx.restore(); };
     const toScreen = (x, y, z = 0) => { const [a, b] = P(x, y, z); return [(a - cam.x) * cam.z + vw / 2, (b - cam.y) * cam.z + vh / 2]; }, toWorld = (sx, sy) => [(sx - vw / 2) / cam.z + cam.x, (sy - vh / 2) / cam.z + cam.y];
     const float = (a, text, color, size = 15) => fx.push({ x: a.x, y: a.y, z: a.boss ? 120 : 84, dx: rnd(-10, 10), text, color, size, t: 0 });
@@ -300,7 +300,7 @@ DH.Raid = (() => {
       S.bones.forEach(b => L.push([b.x + b.y - .3, () => guard(() => { const [x, y] = P(b.x, b.y); ctx.translate(x, y); ctx.scale(b.s, b.s); ctx.fillStyle = 'rgba(150,30,40,.35)'; ctx.beginPath(); ctx.ellipse(0, 0, 24, 11, 0, 0, 7); ctx.fill(); F.bone(ctx, -17, 3, 9, -6, 4); F.bone(ctx, -9, -7, 17, 4, 4); F.skull(ctx, 2, -9, 1.05); })]));
       [...S.zs, ...S.foes, ...S.custs].forEach(a => { if (!a.gone) L.push([a.x + a.y + (a.ko || a.dead ? -.25 : .02) + (a.x >= W ? .3 : 0), () => actor(a)]); });
       L.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
-      S.custs.forEach(over); S.foes.forEach(over); S.zs.forEach(over); if (o && o.k === 'steal') arrow(...P(o.c.x, o.c.y, 92));
+      S.custs.forEach(over); S.foes.forEach(over); S.zs.forEach(over); if (o && o.k === 'steal') arrow(...P(o.c.x, o.c.y, 92)); const tip = lesson(); if (tip && tip.at) arrow(...P(tip.at.x, tip.at.y, tip.at.boss ? 184 : tip.at.dish ? 92 : 134));
       fx.forEach(f => { const k = f.t / 1.1, [x, y] = P(f.x, f.y, f.z + k * 34); ctx.globalAlpha = k > .65 ? (1 - k) / .35 : 1; text(f.text, x + f.dx, y, f.size * (1 + Math.max(0, .5 - f.t * 4)), f.color); ctx.globalAlpha = 1; });
     }
     function visitHud() {
@@ -310,6 +310,14 @@ DH.Raid = (() => {
       if (sel) { const c = DH.Data.classes[sel.cls], w = Math.min(vw - 24, 330), x = vw / 2 - w / 2, y = vh - 138; box(x, y, w, 56, 14, 'rgba(58,32,84,.94)', 3); ctx.drawImage(cached('v' + sel.id, 64, 64, g => { g.translate(32, 32); C.portrait(g, Object.assign({}, sel.look, { skinTone: sel.cls }), true, 60, 0, 'happy'); }), x + 4, y + 2, 52, 52); text(sel.name, x + 64, y + 19, 16, '#d8ff9a', 'left'); text(c.name + '  Power ' + sel.pw, x + 64, y + 39, 13, '#fff', 'left'); } else text('Tap a zombie to meet them', vw / 2, vh - 92, 14, '#fff');
       const row = [opt.tip && ['TIPS $' + opt.tip.cash + (opt.tip.brains ? ' +brain' : ''), '#4f9a1c', () => { const t = opt.tip; opt.tip = null; opt.onTip && opt.onTip(t); }], opt.canRaid && ['RAID', '#c7342c', () => leave({ raid: true })]].filter(Boolean), bw = Math.min(180, (vw - 36) / 2);
       row.forEach(([s, col, f], i) => but(vw / 2 + (i - row.length / 2) * (bw + 12) + 6, vh - 68, bw, 50, s, col, f));
+    }
+    // the first raid explains itself: pick a zombie, attack, steal, then win or run
+    const near = l => { const a = sel || S.zs.find(z => !z.ko); return a && l.sort((p, q) => dist(p, a) - dist(q, a))[0]; };
+    function lesson() {
+      const z = S.zs.find(z => !z.ko), foe = near(S.foes.filter(f => !f.dead && !f.boss)), c = near(S.counters.filter(c => c.dish));
+      if (!z || !opt.teach || S.over) return null; if (!sel && !fought && !S.stolen.length) return { t: 'Tap one of your zombies', at: z };
+      if (!fought && foe) return { t: 'Now tap a cook to attack', at: foe }; if (!S.stolen.length && c) return { t: 'Tap a dish on a counter to steal it', at: c };
+      return taught < 8 ? { t: 'Beat the boss to win! The flag gets you out.', at: S.boss.dead ? null : S.boss, last: true } : null;
     }
     function hud(dt) {
       btns.length = 0; const boss = S.boss, narrow = vw < 560;
@@ -329,6 +337,7 @@ DH.Raid = (() => {
       cashShown += (S.cash - cashShown) * Math.min(1, dt * 6); const lw = 104 + S.stolen.length * 48, flat = vw > vh && vh <= 520, ly = flat ? 72 : py - 52, lx = flat ? 10 + sl : vw / 2 - lw / 2; box(lx, ly, lw, 38, 13, 'rgba(58,32,84,.92)', 3); icon('cash', lx + 21, ly + 19, 28); text('$' + Math.round(cashShown), lx + 40, ly + 20, 15, '#ffe14a', 'left');
       S.stolen.forEach((d, i) => { const x = lx + 116 + i * 48; if (loot.some(l => l.r === d.r)) return; icon(d.r, x, ly + 17, 34); text('' + d.n, x + 13, ly + 29, 12, '#fff'); });
       loot.forEach(l => { l.t += dt / .7; const i = S.stolen.findIndex(d => d.r === l.r), k = clamp(l.t, 0, 1), e = k * k; icon(l.r, l.x + (lx + 116 + i * 48 - l.x) * e, l.y + (ly + 17 - l.y) * e - Math.sin(k * Math.PI) * 60, 46 - 12 * k); if (l.t >= 1) play('coin'); }); for (let i = loot.length; i--;) if (loot[i].t >= 1) loot.splice(i, 1);
+      const L = lesson(); if (L) { if (L.last) taught += dt; hint = 0; let fs = 23; do ctx.font = fs + 'px ' + FONT; while (ctx.measureText(L.t).width > vw - 40 && --fs > 12); const w = ctx.measureText(L.t).width + 26, y = narrow ? 98 : 100; box(vw / 2 - w / 2, y - 18, w, 36, 13, 'rgba(58,32,84,.92)', 3); text(L.t, vw / 2, y + 1, fs, '#ffe14a'); }
       if (hint > 0 && !S.over) { hint -= dt; ctx.globalAlpha = Math.min(1, hint); const h = 'Tap a zombie, then tap who to eat', fs = Math.min(21, vw / 21); text(h, vw / 2, narrow ? 92 : 96, fs, '#fff'); ctx.globalAlpha = 1; }
       if (S.over) { const o = S.over, k = clamp((1.6 - endT) * 5, 0, 1), sz = Math.min(84, vw / 8) * (1.6 - .6 * k); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(28,10,44,.6)'; ctx.fillRect(0, vh / 2 - 70, vw, 140); text(o.win ? 'WON!' : o.retreated ? 'RETREATED' : 'DRIVEN OFF', vw / 2, vh / 2 + 2, sz, o.win ? '#a6ff5a' : o.retreated ? '#fff' : '#ff6a5a'); ctx.globalAlpha = 1; }
     }
@@ -357,7 +366,7 @@ DH.Raid = (() => {
       const h = pick(sx, sy); if (opt.visit) { sel = h.f && h.f.zed && sel !== h.f ? h.f : null; if (sel) play('click'); return; } if (h.z) { sel = sel === h.z ? null : h.z; return play('click'); }
       const at = h.f || h.c; // nobody selected: the closest zombie without orders volunteers
       if (at && !sel) sel = S.zs.filter(z => !z.ko).sort((a, b) => dist(a, at) + (a.order ? 9 : 0) - dist(b, at) - (b.order ? 9 : 0))[0] || null;
-      if (!sel) return; if (at) { S.order(sel, h.f ? { k: 'hit', t: h.f } : { k: 'steal', c: h.c }); hint = Math.min(hint, .5); return play('zombie'); }
+      if (!sel) return; if (at) { if (h.f) fought = true; S.order(sel, h.f ? { k: 'hit', t: h.f } : { k: 'steal', c: h.c }); hint = Math.min(hint, .5); return play('zombie'); }
       const x = Math.floor(h.x), y = Math.floor(h.y), blocked = S.solid(x, y); if (x >= 0 && y >= 0 && x < W && y < H && !blocked) { S.order(sel, { k: 'go', x: x + .5, y: y + .5 }); play('step'); } else sel = null;
     }
     const pos = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };

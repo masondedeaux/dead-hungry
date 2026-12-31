@@ -176,12 +176,18 @@ window.DH = window.DH || {};
     P.nx = -7.6; P.ny = -19.2; P.fx = 8.4; P.fy = -20.4; P.nb = -3; P.fb = 3;
     P.sit = false; P.lnx = -5; P.lny = 0; P.lfx = 5; P.lfy = -1; P.knee = 1;
     P.shut = false; P.look = 0; P.mouth = null; P.over = 0; P.held = null; P.ha = 0; P.held2 = null;
-    P.mon = null; P.red = false; P.drool = false; P.sweat = false; P.zzz = false; P.wide = false; P.chew = 0; P.front = false; P.sleep = false;
+    P.mon = null; P.red = false; P.drool = false; P.sweat = false; P.zzz = false; P.wide = false; P.chew = 0; P.front = false; P.sleep = false; P.toeN = 0; P.toeF = 0; P.toe = 0; P.swish = 0; P.tilt = 0;
   }
   function stepLegs(p, amp, lift, f) {
     var a = sin(p) * amp, b = -a;
     P.lnx = -4 + a; P.lny = (f > 0 ? 0 : -2.2) + a * 0.35 * f - Math.max(0, cos(p)) * lift;
     P.lfx = 4 + b; P.lfy = (f > 0 ? -2.2 : 0) + b * 0.35 * f - Math.max(0, -cos(p)) * lift;
+  }
+  function limpLegs(p, f, L) { // zombies: one leg steps, the other trails behind with its heel up and its toe on the floor
+    var s = sin(p), step = s * (5.6 + rnd(L, 41) * 1.6), up = Math.max(0, cos(p)) * 4, drag = -2.6 - s * 4.2, toe = 0.2 + s * 0.14, nearY = f > 0 ? 0 : -2.2, farY = -2.2 - nearY;
+    if (rnd(L, 42) < 0.5) { P.lnx = -4 + drag; P.lny = nearY + drag * 0.35 * f - toe * 6; P.toeN = toe; P.lfx = 4 + step; P.lfy = farY + step * 0.35 * f - up; }
+    else { P.lfx = 4 + drag; P.lfy = farY + drag * 0.35 * f - toe * 6; P.toeF = toe; P.lnx = -4 + step; P.lny = nearY + step * 0.35 * f - up; }
+    P.y = 0.4 + cos(p) * 1.4; // sinks while the bad leg carries the weight
   }
   function sitLegs(f, sw) {
     P.sit = true; P.y = 2;
@@ -190,14 +196,15 @@ window.DH = window.DH || {};
   }
   function pose(a, ph, t, z, sd, f, c) {
     resetPose(); P.lny = f > 0 ? 0 : -2.2; P.lfy = f > 0 ? -2.2 : 0;
-    var p, s, k, tt = t + sd, role = c.role, type = c.look && c.look.type;
+    var p, s, k, L = c.look || DEFLOOK, tt = t + sd, role = c.role, type = c.look && c.look.type;
     P.shut = (tt % 3.7) < 0.13;
     P.y = sin(tt * 2.3) * 0.7; P.look = sin(tt * 0.7) * 0.8;
     switch (a) {
       case 'walk':
         if (z) {
-          p = ph * 6; stepLegs(p, 6.5, 3, f); P.y = -abs(sin(p)) * 1.6; P.lean = 0.07 + sin(p) * 0.06; P.hr = -0.1 + sin(p * 0.5) * 0.14;
-          P.nx = 13 + sin(p) * 2; P.ny = -35 + cos(p) * 2; P.fx = 22 - sin(p) * 2; P.fy = -37 + sin(p) * 2; P.nb = 4; P.fb = 3; P.front = true;
+          p = ph * (5.5 + rnd(L, 43)); limpLegs(p, f, L); s = sin(p - 0.7); k = rnd(L, 44); P.lean = 0.12 + k * 0.05 + s * 0.06;
+          P.hr = (rnd(L, 45) < 0.5 ? -0.13 : 0.11) + sin(p - 1.5) * 0.11; P.hx = 2 + s; P.hy = 1.5 + cos(p - 0.7) * 0.8; // the head lags behind the body
+          P.nx = 12 + s * 2.4; P.ny = -26 - k * 7 + cos(p - 1.2) * 2; P.fx = 21 - s * 2; P.fy = -36 + k * 6 + sin(p - 1.2) * 2; P.nb = 4; P.fb = 3; P.front = true;
         } else {
           p = ph * 9; stepLegs(p, 8.5, 5, f); P.y = -abs(cos(p)) * 2.4; P.lean = 0.04; P.hr = sin(p) * 0.03;
           P.nx = -7.4 - sin(p) * 5.4; P.ny = -19.6 - abs(sin(p)) * 1.6; P.fx = 8 + sin(p) * 5.4; P.fy = -20.4 - abs(sin(p)) * 1.6;
@@ -205,7 +212,8 @@ window.DH = window.DH || {};
         }
         break;
       case 'carry':
-        p = ph * (z ? 6 : 8.5); stepLegs(p, z ? 6 : 7.5, 4, f); P.y = -abs(cos(p)) * 1.8; P.hr = z ? sin(p * 0.5) * 0.1 : 0; P.lean = -0.03;
+        if (z) { p = ph * (5.5 + rnd(L, 43)); limpLegs(p, f, L); P.lean = 0.04 + sin(p - 0.7) * 0.035; P.hr = (rnd(L, 45) < 0.5 ? -0.08 : 0.07) + sin(p - 1.5) * 0.07; P.hx = 1; P.hy = 1; }
+        else { p = ph * 8.5; stepLegs(p, 7.5, 4, f); P.y = -abs(cos(p)) * 1.8; P.lean = -0.03; }
         P.nx = 16; P.ny = -27; P.fx = 26; P.fy = -29; P.nb = 5; P.fb = 3; P.over = 1; P.held = 'tray'; P.front = true;
         break;
       case 'sit':
@@ -218,15 +226,15 @@ window.DH = window.DH || {};
         P.held = 'fork'; P.ha = 0.9 - k * 1.7; P.mouth = k > 0.6 ? 'open' : 'chew'; P.chew = sin(ph * 14); P.look = 1; P.hr = 0.05 - k * 0.04; P.hy = P.chew * 0.5;
         break;
       case 'cook':
-        p = ph * 6; P.lean = 0.05; P.hr = 0.08; P.fx = 21; P.fy = -31 - Math.max(0, sin(ph * 2)) * 3; P.nx = 17 + cos(p) * 4; P.ny = (own(MON, type) ? -38 : -33) + sin(p) * 2;
-        P.nb = 5; P.over = 1; P.held = 'spatula'; P.ha = 2.6 + cos(p) * 0.25; P.held2 = 'pan'; P.look = 1; P.front = true;
+        p = ph * 6; P.lean = 0.05; P.hr = 0.08; P.fx = 21; P.fy = -28 - Math.max(0, sin(ph * 2)) * 2; P.nx = 16 + cos(p) * 3; P.ny = (own(MON, type) ? -39 : -36) + sin(p) * 1.5;
+        P.nb = 5; P.over = 1; P.held = 'spatula'; P.ha = 1.65 + cos(p) * 0.2; P.held2 = 'pan'; P.look = 1; P.front = true;
         break;
       case 'clean':
         p = ph * 7; P.lean = 0.12 + sin(p) * 0.03; P.nx = 18 + cos(p) * 7; P.ny = -27 + sin(p) * 3; P.nb = 5; P.fx = 13; P.fy = -26; P.fb = 6;
         P.held = 'cloth'; P.look = 1; P.hr = 0.08; P.front = true;
         break;
       case 'mop':
-        p = ph * 4.5; s = sin(p); P.lean = 0.06 + s * 0.05; P.nx = 11 + s * 3; P.ny = -30; P.nb = 5; P.fx = 13 + s * 2; P.fy = own(MON, type) ? -39 : -22; P.over = 1; P.held = 'mop'; P.ha = -0.32 - s * 0.32; P.look = 1; P.front = true;
+        p = ph * 4.5; s = sin(p); P.lean = 0.06 + s * 0.05; P.nx = 11 + s * 3; P.ny = -30; P.nb = 5; P.fx = 13 + s * 2; P.fy = own(MON, type) ? -39 : -22; P.over = 1; P.held = 'mop'; P.ha = -0.32 - s * 0.32; P.swish = cos(p) * 0.3; P.look = 1; P.front = true;
         break;
       case 'guard':
         P.nx = -10; P.ny = -29; P.nb = -6; P.fx = -3; P.fy = -31; P.fb = 6; P.over = 1; P.held = 'bat'; P.ha = -0.42; s = sin(tt * 0.9); s = s > 0.35 ? 1 : s < -0.35 ? -1 : s / 0.35; P.look = s * 2.2; P.hx = s * 1.4; P.hr = s * 0.04; P.lnx = -7; P.lfx = 7;
@@ -273,8 +281,8 @@ window.DH = window.DH || {};
   function held(ctx, kind, x, y, a, t, carry) {
     ctx.save(); ctx.translate(x, y);
     if (kind === 'tray') {
-      ctx.translate(5, -2);
-      el(ctx, 0, 0, 15, 5.5, '#8f9bb8', 2); el(ctx, 0, -1.2, 12.5, 4, '#dfe7f5');
+      ctx.rotate(-P.tilt); ctx.translate(5, -2); // stays level however the body leans
+      el(ctx, 0, 1.8, 17, 6, '#7683a3', 2 / K); el(ctx, 0, -0.8, 17, 6, '#c3cde0', 1.2 / K); el(ctx, 0, -0.6, 13.4, 4.2, '#8f9bb8'); el(ctx, 0.4, 0, 12.6, 3.6, '#eaf0fa');
       if (carry && DH.Icons && DH.Icons.draw) {
         ctx.translate(0, -10); ctx.save();
         try { DH.Icons.draw(ctx, carry, 26, t); } catch (e) { /* unknown icon: tray stays empty */ }
@@ -284,8 +292,8 @@ window.DH = window.DH || {};
       ctx.rotate(a); line(ctx, 0, 3, 0, -9, OUT, 4); line(ctx, 0, 3, 0, -9, '#e6ecf7', 1.8);
       line(ctx, -2.4, -13, -2.4, -9, '#e6ecf7', 1.4); line(ctx, 2.4, -13, 2.4, -9, '#e6ecf7', 1.4); el(ctx, 0, -12, 3.4, 3, '#e2574c', 1.4);
     } else if (kind === 'spatula') {
-      ctx.rotate(a); line(ctx, 0, 3, 0, -9, OUT, 4.6); line(ctx, 0, 3, 0, -9, '#c98a4b', 2.2);
-      poly(ctx, SPAT, '#d9e0ee', 1.6);
+      ctx.rotate(a); rod(ctx, -6, -12, 1.6, '#9aa5bd'); rod(ctx, 6, -6, 3.2, '#d8453a');
+      shape(ctx, SPAT, '#dfe6f2', 2 / K); hatch(ctx, [-2.4, -14.4, -2.7, -19, 0, -14.4, 0, -19, 2.4, -14.4, 2.7, -19], 1.3, '#6d7893');
     } else if (kind === 'pan') {
       line(ctx, 0, 0, 7, 0, OUT, 5); el(ctx, 14, 0, 10, 4.6, '#4d4660', 2); el(ctx, 14, -1.2, 7.6, 2.8, '#8bd14f');
       el(ctx, 12 + sin(t * 7) * 3, -2 - abs(sin(t * 5)) * 2, 1.8, 1.6, '#e8ff9a', 0.8);
@@ -294,7 +302,9 @@ window.DH = window.DH || {};
       ctx.beginPath(); ctx.moveTo(-7, 0); ctx.quadraticCurveTo(-3, -5, 4, -3); ctx.quadraticCurveTo(10, 0, 7 + sin(t * 9) * 2, 5); ctx.quadraticCurveTo(0, 3, -6, 6); ctx.closePath();
       ctx.fillStyle = '#ffe27a'; ctx.fill(); ctx.lineWidth = 1.8; ctx.strokeStyle = OUT; ctx.stroke();
     } else if (kind === 'mop') {
-      ctx.rotate(a); var mt = P.mon ? -20 : -6; line(ctx, 0, mt, 0, 24, OUT, 5); line(ctx, 0, mt, 0, 24, '#d99a55', 2.4); poly(ctx, MOP, '#e9f3ff', 1.8); line(ctx, -2, 28, -3, 34, '#a9bcd8', 1.2); line(ctx, 3, 28, 4, 34, '#a9bcd8', 1.2);
+      ctx.rotate(a); var me = P.back ? 14 : 19; rod(ctx, P.mon ? -20 : -5, me, 3.2, '#d99a55');
+      ctx.translate(0, me); ctx.rotate(-a * 0.8); ctx.transform(1, 0, P.swish, 1, 0, 0); // the strings lie flat and trail behind the stroke
+      cords(ctx, MOPB, '#b9c8de'); cords(ctx, MOPF, '#f1f5fb'); poly(ctx, MOPC, '#3d7fe0', 1.8 / K);
     } else if (kind === 'bat') {
       ctx.rotate(a); poly(ctx, BAT, '#d08c4a', 2); line(ctx, -1.6, -14, -2.6, -32, '#f0bd7c', 1.5); line(ctx, 0, 3, 0, -4, '#e8483f', 3);
       line(ctx, -7, -29, -3, -28, '#cfd6e6', 1.6); line(ctx, 7, -25, 3, -24, '#cfd6e6', 1.6);
@@ -307,7 +317,14 @@ window.DH = window.DH || {};
     }
     ctx.restore();
   }
-  var SPAT = [-3.4, -9, 3.4, -9, 4.2, -17, -4.2, -17], MOP = [-3, 23, 3, 23, 9, 34, 5, 33, 3, 36, 0, 33, -3, 36, -5, 33, -9, 34];
+  function rod(ctx, y0, y1, w, col) { line(ctx, 0, y0, 0, y1, OUT, (w + 2.4) / K); line(ctx, 0, y0, 0, y1, col, w); }
+  var SPAT = [-3, -11, 0, -12, 3, -11, 4.6, -13, 5.4, -21, 5, -22.6, 0, -22.4, -5, -22.6, -5.4, -21, -4.6, -13, -3, -11];
+  function cords(ctx, a, col) { // mop strings: x, y, then cx, cy, x, y for each
+    ctx.beginPath(); for (var i = 0; i < a.length; i += 6) { ctx.moveTo(a[i], a[i + 1]); ctx.quadraticCurveTo(a[i + 2], a[i + 3], a[i + 4], a[i + 5]); }
+    ctx.lineWidth = 6; ctx.strokeStyle = OUT; ctx.stroke(); ctx.lineWidth = 3.8; ctx.strokeStyle = col; ctx.stroke();
+  }
+  var MOPB = [-3, 0, -12, 1, -14, 11, -1, 0, -7, 7, -5, 15, 1, 0, 6, 7, 4.6, 15.4, 3, 0, 12, 1, 14, 11], MOPF = [-3, 0, -9, 5, -9.6, 14, 0, 0, 1.6, 9, -0.4, 16.6, 3, 0, 9, 5, 9.6, 13.6];
+  var MOPC = [-5.6, -2.6, 5.6, -2.6, 6.6, 2.4, -6.6, 2.4];
   var BAT = [-1.8, 5, 1.8, 5, 1.8, -8, 4.6, -22, 4.4, -34, 0, -37, -4.4, -34, -4.6, -22, -1.8, -8], GUN = [-10, 0, -9, 6, -3, 3, 8, 1, 16, 0, 16, -5, 0, -5];
   var STAKE = [22, -5.5, 32, -3, 22, -0.5];
 
@@ -333,7 +350,7 @@ window.DH = window.DH || {};
     var dx = hx - sx, dy = hy - sy, d = Math.sqrt(dx * dx + dy * dy) || 1, b = bend * (d < 17 ? 1.5 : 0.8);
     var ex = (sx + hx) / 2 - dy / d * -b, ey = (sy + hy) / 2 + dx / d * b + 1, sl = tone(SLEEVEC.hasOwnProperty(L.shirtStyle) ? SLEEVEC[L.shirtStyle] || L.shirt2 || '#f4efe2' : L.shirt);
     if (!P.mon) return armTo(ctx, sx, sy, hx, hy, L, S, z, c, t, item, itemA, sl);
-    if (item === 'pan' || item === 'bat' || item === 'mop' || item === 'launcher' || item === 'clip') held(ctx, item, hx, hy, itemA, t, null);
+    if (item === 'pan' || item === 'spatula' || item === 'bat' || item === 'mop' || item === 'launcher' || item === 'clip') held(ctx, item, hx, hy, itemA, t, null);
     if (P.mon === 'skeleton') { seg(ctx, sx, sy, ex, ey, hx, hy, 2.6, BONE); el(ctx, ex, ey, 2.6, 2.6, BONE, 1.4); }
     else seg(ctx, sx, sy, ex, ey, hx, hy, P.mon === 'werewolf' ? 7 : 5.2, S.b);
     if (P.mon === 'werewolf') poly(ctx, [ex - 3, ey - 3, ex - 8, ey + 1, ex - 3, ey + 1, ex - 5, ey + 6, ex + 2, ey + 3], S.b, 1.5);
@@ -348,7 +365,7 @@ window.DH = window.DH || {};
       if (item === 'claw') { line(ctx, hx + 2, hy - 3, hx + 6, hy - 6, '#fff8dc', 1.8); line(ctx, hx + 4, hy, hx + 8, hy - 1, '#fff8dc', 1.8); line(ctx, hx + 3, hy + 2, hx + 7, hy + 4, '#fff8dc', 1.8); }
       else if (bend < 0 && !P.mon) el(ctx, (ex + hx) / 2, (ey + hy) / 2, 1.7, 1.4, '#a8325a');
     }
-    if (item === 'tray' || item === 'fork' || item === 'spatula' || item === 'cloth') held(ctx, item, hx, hy, itemA, t, c.carry);
+    if (item === 'tray' || item === 'fork' || item === 'cloth') held(ctx, item, hx, hy, itemA, t, c.carry);
   }
 
   // ---------- comic limbs: two tapered bones with a real joint, thin ink, one hard shadow ----------
@@ -439,7 +456,7 @@ window.DH = window.DH || {};
     return SHOES2.hasOwnProperty(st) ? SHOES2[st] : 'sneaker';
   }
   function shoe(ctx, x, y, T, f, L, S, k) {
-    ctx.save(); ctx.translate(x, y); ctx.transform(0.88, f > 0 ? 0.2 : -0.16, 0, 1.06, 0, f > 0 ? -0.5 : 0.3); bake(ctx, L, 'shoe' + T.b + S.b, -6, -13, 22, 16, function (g) { if (k === 'work') boot(g, T); else footwear(g, k, T, S, L); }); ctx.restore();
+    ctx.save(); ctx.translate(x, y); if (P.toe) { ctx.translate(0, -5); ctx.rotate(P.toe); ctx.translate(0, 5); } ctx.transform(0.88, f > 0 ? 0.2 : -0.16, 0, 1.06, 0, f > 0 ? -0.5 : 0.3); bake(ctx, L, 'shoe' + T.b + S.b, -6, -13, 22, 16, function (g) { if (k === 'work') boot(g, T); else footwear(g, k, T, S, L); }); ctx.restore();
   }
   function footwear(ctx, k, T, S, L) {
     var i, dk = mixTone(T.d, OUT, 0.45).b, shine = mixTone(T.b, '#e8f6ff', 0.6).b;
@@ -532,7 +549,7 @@ window.DH = window.DH || {};
     for (i = 1; i < n; i += z ? 2 : 1) ink(ctx, [hem[i * 2 - 2], hem[i * 2 - 1], hem[i * 2 - 2] * 0.92, hem[i * 2 - 1] - 3, hem[i * 2 - 2] * 0.8, hem[i * 2 - 1] - (i % 2 ? 5 : 7)], 0.9); // pleats
   }
   function human(ctx, hx, hy, fx, fy, L, S, z, f) {
-    var pt = tone(L.pants), ax = fx - 0.5, ay = fy - 5, k, F = form(L), st = L.shirtStyle, bare = L.skirt || (st === 'bare' && L.type === 'sumo'), smart = FORMAL[st] === 1, sk = shoeKind(L), tall = sk === 'boot';
+    P.toe = hx < 0 ? P.toeN : P.toeF; var pt = tone(L.pants), ax = fx - 0.5, ay = fy - 5, k, F = form(L), st = L.shirtStyle, bare = L.skirt || (st === 'bare' && L.type === 'sumo'), smart = FORMAL[st] === 1, sk = shoeKind(L), tall = sk === 'boot';
     joint(hx, hy, ax, ay, P.sit ? 8.4 : 7.05, 1, P.sit ? (f > 0 ? -0.6 : -1) : 0); var kx = J.x, ky = J.y; k = hx < 0 ? 0 : 2; KNEES[k] = kx; KNEES[k + 1] = ky;
     if (!tall) shoe(ctx, fx, fy, tone(L.shoes), f, L, S, sk);
     if (L.shorts || z || bare) bones(ctx, hx, hy, kx, ky, ax, ay + 1, F.leg, S, 1);
@@ -554,7 +571,7 @@ window.DH = window.DH || {};
   }
   function armTo(ctx, sx, sy, hx, hy, L, S, z, c, t, item, itemA, sl) {
     joint(sx, sy, hx, hy, 8.9, sx < 0 ? -0.6 : 0.6, 1); var ex = J.x, ey = J.y, F = form(L), st = L.shirtStyle, sv = sleeveOf(L), long = sv === 'long', k = long ? (z ? 0.8 : 0.96) : 0.33;
-    if (item === 'pan' || item === 'bat' || item === 'mop' || item === 'launcher' || item === 'clip') held(ctx, item, hx, hy, itemA, t, null);
+    if (item === 'pan' || item === 'spatula' || item === 'bat' || item === 'mop' || item === 'launcher' || item === 'clip') held(ctx, item, hx, hy, itemA, t, null);
     if (!long || z) bones(ctx, sx, sy, ex, ey, hx, hy, F.arm, S, 1, !P.behind);
     if (st === 'bare' && L.type === 'boxer') glove(ctx, hx, hy, Math.atan2(hy - ey, hx - ex)); else hand(ctx, hx, hy, Math.atan2(hy - ey, hx - ex), S, z, !!item && item !== 'claw' && item !== 'tray', L, sx);
     if (!long || z) { ink(ctx, [B.x + B.nx * 0.9 - B.bx, B.y + B.ny * 0.9 - B.by, B.x + B.nx * 0.3, B.y + B.ny * 0.3, B.x + B.nx * 1.1 + B.bx * 1.1, B.y + B.ny * 1.1 + B.by * 1.1], 0.9); ink(ctx, [B.x - B.nx * 1.3, B.y - B.ny * 1.3, B.x - B.nx * 0.4, B.y - B.ny * 0.4 + 0.3, B.x, B.y + 0.5], 0.8); } // elbow bone and crease
@@ -570,7 +587,7 @@ window.DH = window.DH || {};
       cuffs(ctx, L, st, sl, long, z);
     }
     if (z && item === 'claw') { line(ctx, hx + 2, hy - 3, hx + 6, hy - 6, '#fff8dc', 1.4); line(ctx, hx + 4, hy, hx + 8, hy - 1, '#fff8dc', 1.4); line(ctx, hx + 3, hy + 2, hx + 7, hy + 4, '#fff8dc', 1.4); }
-    if (item === 'tray' || item === 'fork' || item === 'spatula' || item === 'cloth') held(ctx, item, hx, hy, itemA, t, c.carry);
+    if (item === 'tray' || item === 'fork' || item === 'cloth') held(ctx, item, hx, hy, itemA, t, c.carry);
   }
 
   var SLEEVEC = { vest: '#4b4f73', overalls: 0, varsity: 0, clown: 0, stunt: 0, shirttie: '#f6f2e6', sweatervest: '#f6f2e6' }; // sleeves in another colour than the body, 0: shirt2
@@ -1705,7 +1722,7 @@ window.DH = window.DH || {};
     if (!mon) { if (!back) gearBack(ctx, L, S, z, false); hips(ctx, hy, L, true, z); }
     if (back && !mon) { leg(ctx, -hw, hy - 1.8, P.lnx, P.lny, L, S, z, f); leg(ctx, hw, hy, P.lfx, P.lfy, L, S, z, f); }
     else { leg(ctx, hw, mon ? hy : hy - 1.8, P.lfx, P.lfy, L, S, z, f); leg(ctx, -hw, hy, P.lnx, P.lny, L, S, z, f); } if (!mon) hips(ctx, hy, L, false, z);
-    ctx.translate(0, -20 + P.y); ctx.rotate(P.lean + (mon ? 0 : F.stoop)); ctx.translate(0, 20);
+    P.tilt = P.lean + (mon ? 0 : F.stoop); ctx.translate(0, -20 + P.y); ctx.rotate(P.tilt); ctx.translate(0, 20);
     var h1 = P.held === 'claw' ? 'claw' : null;
     function body(bk) { bake(ctx, L, ['b', S.b, z, bk, role, cls, L.shirtStyle === 'sequin' ? Math.floor(t * 5) % 4 : 0].join(), -20, -56, 40, 52, function (g) { torso(g, L, S, z, bk, role, L.shirtStyle === 'sequin' ? Math.floor(t * 5) % 4 / 5 + 0.01 : t, cls); }); }
     if (back) {

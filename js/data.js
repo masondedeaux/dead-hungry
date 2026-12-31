@@ -210,6 +210,34 @@ DH.Data = (() => {
   };
   const s = (k) => (S) => S.stats[k] || 0;
   const count = (f) => (S) => S.items.filter(i => f(furniture[i.type], i)).length;
+  // reviews: from this level, four jobs at a time. A finished set is a bonus star, which brings more customers for a while.
+  // hours: how much time the first, second and later stars add. cap: the most time that can be saved up
+  const review = {
+    lvl: 6, size: 4, max: 3, hours: [48, 36, 24], cap: 168, bribe: 2, more: .1,
+    tasks: {
+      raid:  { icon: 'role_guard', stat: 'raidsWon', n: l => l < 12 ? 1 : 2, t: n => n > 1 ? `Win ${n} raids` : 'Win a raid' },
+      serve: { icon: 'role_serve', stat: 'served', n: l => 30 + 5 * l, t: n => `Serve ${n} customers` },
+      cook:  { icon: 'stove', stat: 'cooked', n: l => 6 + Math.floor(l / 2), t: n => `Cook ${n} dishes` },
+      spend: { icon: 'build', stat: 'spent', n: l => Math.round(60 * Math.pow(l, 1.6) / 50) * 50, t: n => `Spend $${n.toLocaleString('en-US')} on your café` },
+      tips:  { icon: 'staff', stat: 'visits', n: () => 1, t: () => 'Collect tips from a friend', open: S => S.online && S.friends.length > 0 },
+      crave: { icon: 'heart', stat: 'cravings', n: l => 10 + 2 * l, t: n => `Satisfy ${n} cravings` },
+      clean: { icon: 'role_clean', stat: 'cleaned', n: l => 15 + 2 * l, t: n => `Clean up ${n} messes` },
+      cater: { icon: 'recipes', stat: 'catered', n: () => 1, t: () => 'Finish a catering job' },
+      train: { icon: 'muscle', stat: 'trained', n: () => 2, t: n => `Train zombies ${n} times` }
+    },
+    who: ['Ghoulden Ramsay', 'The Rotwood Gazette', 'Mildred Mould', 'Food & Tomb Magazine', 'Baron von Belch', 'Yelp From Beyond'],
+    notes: ['"I lost an arm and a leg. Worth it."', '"The soup looked back at me. Lovely eyes."', '"Service was slow, but so was my pulse."', '"I came for lunch and stayed for eternity."', '"To die for. I did."', '"My waiter dropped an ear. He let me keep it."']
+  };
+  // every day: cook this many dishes for a bonus. Playing `days` days in a row pays Brains, then the count starts over
+  const daily = { cook: 5, cash: l => 30 + 15 * l, xp: l => 5 + 2 * l, days: 10, brains: 5 };
+  // matching furniture. The whole set in the room gives extra charm
+  const sets = [
+    { id: 'diner', name: 'Greasy Diner',   charm: 10, items: { table_diner: 2, chair_diner: 4, counter_steel: 1, jukebox: 1, gumball: 1 } },
+    { id: 'crypt', name: 'Family Crypt',   charm: 16, items: { table_tomb: 2, chair_bone: 4, coffin: 1, candles: 2, lamp_lantern: 1, skeleton: 1 } },
+    { id: 'witch', name: 'Witch Kitchen',  charm: 14, items: { stove_cauldron: 1, candles: 1, rug_web: 1, plant_flytrap: 1 } },
+    { id: 'toxic', name: 'Toxic Lounge',   charm: 26, items: { table_neon: 2, barrel_toxic: 2, tv: 1, arcade: 1, aquarium: 1 } },
+    { id: 'royal', name: 'Royal Mausoleum', charm: 40, items: { chair_throne: 4, counter_marble: 2, statue_angel: 2, fountain_slime: 1 } }
+  ];
   const goals = [
     { t: 'Cook 2 dishes',              n: 2,   v: s('cooked'),  cash: 60 },
     { t: 'Serve 6 customers',          n: 6,   v: s('served'),  cash: 80, xp: 10 },
@@ -256,5 +284,5 @@ DH.Data = (() => {
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, versions, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, goals, achievements, xpNeed };
+  return { recipes, versions, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, review, daily, sets, goals, achievements, xpNeed };
 })();

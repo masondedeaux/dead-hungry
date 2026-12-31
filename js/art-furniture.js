@@ -292,19 +292,30 @@ window.DH = window.DH || {};
     side(c, rot, .42, function () { rr(c, -16, -34, 32, 21, 2, '#33302d', BRASS, 1.2); gleam(c, -15, -33, 30, 19, .16); scroll(c, -2, -21, .78, -1, BRASS); scroll(c, 2, -21, .78, 1, BRASS); stud(c, 0, -21.6, 2.8); });
     HOOD.stove_inferno(c, rot);
   };
-  function stoveDyn(id, fa, fb, pot, food, bub) {
+  // chunky cookware standing on the cooktop. s: side the long handle points to (away from the hood), grip: handle colour, or none for a pot with two ears
+  function cookware(c, s, r, h, col, food, grip) {
+    var z = -48, y = z - h, x = r * .8, k = shade(col, .45);
+    if (grip) {
+      line(c, [[s * x, y + 3], [s * (r + 17), y - 8]], OUT, 10); line(c, [[s * x, y + 3], [s * (r + 5), y - 1.6]], col, 5); line(c, [[s * (r + 6), y - 2], [s * (r + 17), y - 8]], grip, 6);
+      line(c, [[s * (r + 7), y - 4], [s * (r + 15), y - 8.4]], shade(grip, .5), 1.4); ell(c, s * (r + 17), y - 8, 1.4, 1.4, OUT, null);
+    } else [-1, 1].forEach(function (q) { ell(c, q * (r + 2), y + 7, 5, 4.4, null, OUT, 6.4); ell(c, q * (r + 2), y + 7, 5, 4.4, null, k, 2.6); });
+    c.beginPath(); c.moveTo(-r, y); c.lineTo(-x, z); c.ellipse(0, z, x, x / 2, 0, Math.PI, 0, true); c.lineTo(r, y); c.ellipse(0, y, r, r / 2, 0, 0, Math.PI, true); c.closePath(); fs(c, null, OUT, 5);
+    cyl(c, 0, z, x, r, h, col, k); ell(c, 0, y + .6, r - 3, r / 2 - 1.7, shade(col, -.55), OUT, 1.2); goo(c, 0, y + 1.6, r - 5, r / 2 - 3.2, food);
+  }
+  function stoveDyn(id, fa, fb, r, h, pot, food, bub, grip) {
     return function (c, rot, t, st) {
       if (!st || !(st.active || st.paused)) return;
-      var on = st.active; // a paused pot stays on the stove with the fire out
+      var on = st.active, y = -48 - h; // a paused pot stays on the stove with the fire out
       if (on && id !== 'stove_gas') front(c, rot, .42, function () { c.save(); c.globalAlpha = .28 + .2 * Math.sin(t * 13); rr(c, -10, -22, 20, 10, 2, fb, null); c.restore(); });
-      if (on) [-15, -7, 7, 15].forEach(function (x, i) { flame(c, x, -44 + (i % 3 ? 4 : 0), .75, t + i, fa, fb); });
-      [-1, 1].forEach(function (s) { rod(c, [[s * 17, -56], [s * 22, -58]], '#33302d', 2.6); }); cyl(c, 0, -48, 16, 18, 15, pot, shade(pot, .4)); goo(c, 0, -63, 15, 6.6, food); if (on) { bubbles(c, 0, -64, 14, t, bub, 5); steam(c, 0, -68, t); }
+      if (on) [-18, -7, 7, 18].forEach(function (x, i) { flame(c, x, i % 3 ? -34 : -37, .75, t + i, fa, fb); });
+      cookware(c, rot % 3 ? -1 : 1, r, h, pot, food, grip);
+      if (on) { bubbles(c, 0, y, r - 6, t, bub, 6); steam(c, 0, y - 5, t); }
       if (rot > 1) { LW = 1.4; HOOD[id](c, rot); LW = 1.8; }
     };
   }
-  D.stove_rusty = stoveDyn('stove_rusty', '#e8601c', '#ffd84a', '#6d6961', '#a5562a', '#d8874a');
-  D.stove_gas = stoveDyn('stove_gas', '#3a86c9', '#c9eef8', '#c22f2b', '#d9962e', '#f6d27a');
-  D.stove_inferno = stoveDyn('stove_inferno', '#d8361a', '#ffd24a', '#b06a2c', '#a8242c', '#e8765a');
+  D.stove_rusty = stoveDyn('stove_rusty', '#e8601c', '#ffd84a', 23, 8, '#57534d', '#a5562a', '#d8874a', '#9a5f30');
+  D.stove_gas = stoveDyn('stove_gas', '#3a86c9', '#c9eef8', 20, 16, '#c22f2b', '#d9962e', '#f6d27a');
+  D.stove_inferno = stoveDyn('stove_inferno', '#d8361a', '#ffd24a', 24, 11, '#c07434', '#a8242c', '#e8765a', '#4a4743');
   D.stove_cauldron = function (c, rot, t, st) { if (!st || !st.active) { bubbles(c, 0, -44, 20, t * .4, '#a4dc62', 2); return; } [-24, -13, 0, 13, 24].forEach(function (x, i) { flame(c, x, 4 - Math.abs(x) * .2, 1, t + i * .7); }); bubbles(c, 0, -45, 22, t * 1.4, '#c4ee8a', 7); steam(c, 0, -52, t, '#dcf0c0'); };
 
   /* ---------- counters ---------- */
