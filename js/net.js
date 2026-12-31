@@ -38,11 +38,10 @@ DH.Net = (() => {
   }
 
   /* ---------- your cafe, as others see it ---------- */
-  const full = z => G.power(Object.assign({}, z, { e: 100 }));
   N.snapshot = S => ({
-    v: 1, exp: S.exp, floor: S.floor, wall: S.wall, win: S.window,
+    v: 1, exp: S.exp, floor: S.floor, wall: S.wall, win: S.window, hung: S.hung,
     items: S.items.slice(0, 225).map(i => i.dish && !i.dish.bad && i.dish.n > 0 ? [i.type, i.x, i.y, i.rot, i.dish.r, Math.min(40, i.dish.n)] : [i.type, i.x, i.y, i.rot]),
-    staff: [...S.staff].sort((a, b) => full(b) - full(a)).slice(0, 6).map(z => ({ n: z.name, c: z.cls, p: Math.round(full(z)), l: z.look }))
+    staff: [...S.staff].sort((a, b) => G.might(b) - G.might(a)).slice(0, 6).map(z => ({ n: z.name, c: z.cls, p: Math.round(G.might(z)), l: z.look }))
   });
 
   /* ---------- someone else's cafe: trust nothing ---------- */
@@ -65,7 +64,7 @@ DH.Net = (() => {
     }).filter(Boolean);
     const staff = (Array.isArray(d.staff) ? d.staff : []).filter(z => z && typeof z === 'object').slice(0, 6).map(z => { const c = pick(D.classes, z.c, 'shambler'); return { name: G.cleanName(z.n), cls: c, pw: int(z.p, 4, 130), look: cleanLook(z.l, c) }; }).sort((a, b) => b.pw - a.pw);
     if (!staff.length) staff.push({ name: 'Night Shift', cls: 'shambler', pw: 10, look: cleanLook(null, 'shambler') });
-    return { w, h, door: DOOR, floor: pick(D.floors, d.floor, 'cracked'), wall: pick(D.walls, d.wall, 'rundown'), win: pick(D.windows, d.win, 'boarded'), sign: '#7be04a', zeds: true, items, staff, stove: (items.find(i => i.cat === 'stove') || {}).type };
+    return { w, h, door: DOOR, floor: pick(D.floors, d.floor, 'cracked'), wall: pick(D.walls, d.wall, 'rundown'), win: pick(D.windows, d.win, 'boarded'), hung: G.cleanHung(d.hung), sign: '#7be04a', zeds: true, items, staff, stove: (items.find(i => i.cat === 'stove') || {}).type };
   };
   // pay follows the best normal rival both players could raid, and shrinks for badly defended cafes
   N.rival = c => {

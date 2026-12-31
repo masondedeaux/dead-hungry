@@ -18,6 +18,8 @@ DH.Render = (() => {
   function resize() {
     dpr = Math.min(2, window.devicePixelRatio || 1); vw = window.innerWidth; vh = window.innerHeight; cv.width = vw * dpr; cv.height = vh * dpr; cv.style.width = vw + 'px'; cv.style.height = vh + 'px';
   }
+  // slide up to the back walls, so there is something to hang on
+  R.showWalls = () => { R.fit(); if (R.cam.z < .8) { R.cam.z = .8; R.cam.x = 60; } /* small screens: big enough for a finger */ R.cam.y = -130 + (vh / 2 - Math.min(150, vh * .3)) / R.cam.z; clampCam(); };
   function clampCam() {
     const w = G.W(), h = G.H(), [a, b] = P(w / 2, h / 2), c = R.cam; c.x = Math.max(a - (w + h) * 34, Math.min(a + (w + h) * 34, c.x)); c.y = Math.max(b - (w + h) * 20, Math.min(b + (w + h) * 20, c.y));
   }
@@ -28,7 +30,7 @@ DH.Render = (() => {
     const x0 = -(h + 11) * 48, x1 = (w + 13) * 48, y0 = -11 * 24 - 200, y1 = (w + h + 13) * 24;
     bg = document.createElement('canvas'); bg.width = (x1 - x0) * sc; bg.height = (y1 - y0) * sc; const g = bg.getContext('2d'); g.scale(sc, sc); g.translate(-x0, -y0);
     guard(() => { g.save(); F.drawGround(g, w, h, G.doorY); g.restore(); });
-    guard(() => { g.save(); F.drawRoom(g, w, h, S.floor, S.wall, G.doorY, S.window); g.restore(); });
+    guard(() => { g.save(); F.drawRoom(g, w, h, S.floor, S.wall, G.doorY, S.window, S.hung); g.restore(); });
     bgInfo = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }; G.bgDirty = false;
   }
   const sprites = new Map(), SC = 2;
@@ -103,6 +105,7 @@ DH.Render = (() => {
     ctx.drawImage(bg, bgInfo.x, bgInfo.y, bgInfo.w, bgInfo.h);
     guard(() => { ctx.save(); F.drawSign(ctx, G.W(), G.H(), R.t, true); ctx.restore(); });
     if (R.build) { ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(190,255,120,.45)'; ctx.beginPath(); for (let i = 0; i <= G.W(); i++) { ctx.moveTo(...P(i, 0)); ctx.lineTo(...P(i, G.H())); } for (let i = 0; i <= G.H(); i++) { ctx.moveTo(...P(0, i)); ctx.lineTo(...P(G.W(), i)); } ctx.stroke(); }
+    if (R.hang || R.spot) slots().forEach(q => { if (!R.hang && R.spot.k !== q.k) return; ctx.beginPath(); [[-31, -122], [31, -122], [31, -48], [-31, -48]].forEach(p => ctx.lineTo(...onWall(q, q.x + p[0], p[1]))); ctx.closePath(); ctx.fillStyle = 'rgba(255,225,74,' + (.12 + .08 * Math.sin(R.t * 5)) + ')'; ctx.fill(); ctx.lineWidth = 3.5; ctx.strokeStyle = '#ffe14a'; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -R.t * 26; ctx.stroke(); ctx.setLineDash([]); });
     S.items.forEach(i => { if (G.def(i).flat) drawItem(i); });
     S.messes.forEach(m => { const [x, y] = P(m.x + .5, m.y + .5); ctx.save(); ctx.translate(x, y); ctx.scale(1, .5); ctx.fillStyle = 'rgba(42,22,51,.55)'; blob(m.id, 19); ctx.fillStyle = m.id % 2 ? '#8fcf3f' : '#c9713f'; blob(m.id, 16.5); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.beginPath(); ctx.ellipse(-5, -6, 5, 3, -.5, 0, 7); ctx.fill(); ctx.restore(); });
     // depth sorted entities
@@ -136,8 +139,11 @@ DH.Render = (() => {
   function blob(seed, r) { ctx.beginPath(); for (let i = 0; i <= 10; i++) { const a = i / 10 * Math.PI * 2, q = r * (1 + .28 * Math.sin(seed * 3 + (i % 10) * 2.3)); const x = Math.cos(a) * q, y = Math.sin(a) * q; i ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.fill(); }
 
   /* picking */
+  // the place on a wall at this point of the screen. R.hang: the design being hung, R.spot: the place that was picked
+  const slots = () => F.wallSlots(G.W(), G.H()), onWall = (q, x, y) => q.side === 'l' ? [x - G.H() * 48, G.H() * 24 - x / 2 + y] : [x, x / 2 + y];
+  const wallAt = (wx, wy) => slots().find(q => { const x = q.side === 'l' ? wx + G.H() * 48 : wx, y = wy - onWall(q, x, 0)[1]; return Math.abs(x - q.x) < 34 && y > -128 && y < -42; });
   const pick = R.pick = (sx, sy) => {
-    const [wx, wy] = toWorld(sx, sy), S = G.S, out = [];
+    const [wx, wy] = toWorld(sx, sy), S = G.S, out = []; if (R.hang) return { wall: wallAt(wx, wy) };
     if (!R.build) [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters].forEach(a => { const [x, y] = P(a.x, a.y), h = a.inBed ? 24 : 0; if (Math.abs(wx - x) < 22 && wy > y - 98 - h - DH.Chars.lift(a.look, a.role) && wy < y + 8) out.push({ d: a.x + a.y + (a.kind === 'hunter' || a.state === 'dash' || a.rage ? 9 : .4), a }); });
     const [tx, ty] = toTile(sx, sy), fx = Math.floor(tx), fy = Math.floor(ty);
     if (!R.build) S.items.forEach(i => { if (!i.cook && !i.dish && G.def(i).cat !== 'stove') return; const [x, y] = P(...G.center(i)); if (Math.abs(wx - x) < 27 && wy > y - 128 && wy < y + 12) out.push({ d: G.center(i)[0] + G.center(i)[1], i }); });
@@ -145,7 +151,7 @@ DH.Render = (() => {
     const m = S.messes.find(m => m.x === fx && m.y === fy); if (m && !R.build) return { mess: m };
     const hit = l => l.map(i => { const [w, h] = G.foot(i.type, i.rot), [cx, cy] = G.center(i), [x, y] = P(cx, cy); const on = tx >= i.x && ty >= i.y && tx < i.x + w && ty < i.y + h; const tall = Math.abs(wx - x) < 30 && wy > y - 66 && wy < y + 18; return on || tall ? { i, s: (on ? 3 : 0) + (cx + cy) * .5 } : null; }).filter(Boolean).sort((a, b) => b.s - a.s)[0];
     const it = hit(S.items.filter(i => !G.def(i).flat)) || S.items.filter(i => G.def(i).flat && i.x === fx && i.y === fy).map(i => ({ i }))[0];
-    return { item: it && it.i, tile: [fx, fy] };
+    return { item: it && it.i, tile: [fx, fy], wall: R.build && !it ? wallAt(wx, wy) : null };
   };
 
   R.init = canvas => {
@@ -163,7 +169,7 @@ DH.Render = (() => {
     const moveGhost = (cx, cy) => { const g = R.ghost, [w, h] = G.foot(g.type, g.rot), [tx, ty] = toTile(cx, cy); g.x = Math.max(0, Math.min(G.W() - w, Math.floor(tx - (w - 1) / 2))); g.y = Math.max(0, Math.min(G.H() - h, Math.floor(ty - (h - 1) / 2))); };
     cv.addEventListener('pointermove', e => {
       const p = ps.get(e.pointerId);
-      if (!p) { if (e.pointerType === 'mouse') { const k = pick(e.clientX, e.clientY); R.hover = k.actor || null; cv.style.cursor = k.actor || k.mess || (k.item && (R.build || k.item.cook || k.item.dish || k.item.dirty || G.def(k.item).cat === 'stove')) ? 'pointer' : 'grab'; if (R.ghost && !R.ghost.pinned) moveGhost(e.clientX, e.clientY); } return; }
+      if (!p) { if (e.pointerType === 'mouse') { const k = pick(e.clientX, e.clientY); R.hover = k.actor || null; cv.style.cursor = k.actor || k.mess || k.wall || (k.item && (R.build || k.item.cook || k.item.dish || k.item.dirty || G.def(k.item).cat === 'stove')) ? 'pointer' : 'grab'; if (R.ghost && !R.ghost.pinned) moveGhost(e.clientX, e.clientY); } return; }
       const dx = e.clientX - p[0], dy = e.clientY - p[1]; ps.set(e.pointerId, [e.clientX, e.clientY]); moved += Math.hypot(dx, dy);
       if (ps.size === 2) { const [a, b] = [...ps.values()], n = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) R.zoom(n / pinch, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = n; return; }
       if (moved < 7) return;

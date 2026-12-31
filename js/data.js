@@ -58,18 +58,39 @@ DH.Data = (() => {
     roast_beast:     { name: 'Twelve-Hour Roast Beast', lvl: 15, cost: 2800, time: 43200, serv: 240, price: 29, xp: 650, spoil: 7200, slow: 7, keep: 3600, desc: 'Half a day in the oven. Nobody asked what it is.' },
     mummy_ham:       { name: 'Day-Dead Ham',        lvl: 17, cost: 4300, time: 86400, serv: 320, price: 34, xp: 1200, spoil: 7200, slow: 10, keep: 3600, desc: 'Wrapped for a whole day. Unwrapped by nobody.' }
   };
+  const fridges = S => S.items.filter(i => furniture[i.type] && furniture[i.type].store).length;
   // dish versions: every number multiplies the plain dish. `eat` is how long customers sit over it. `open` reads the save, so nothing extra is stored
   const versions = {
     quick: { name: 'Quick', time: .75, cost: 1.25, serv: 1, price: 1,    xp: .8,  eat: 1,  color: '#8fe0ff', desc: 'Ready 25% sooner, costs a bit more.',             how: 'Reach level 5',                                   open: S => S.level >= 5 },
     bulk:  { name: 'Bulk',  time: 1.6, cost: 2,    serv: 2, price: 1,    xp: 1.6, eat: 1,  color: '#c8ff6a', desc: 'Twice the food for twice the cost. Takes longer.', how: 'Reach level 8',                                   open: S => S.level >= 8 },
     spicy: { name: 'Spicy', time: 1,   cost: 1.2,  serv: 1, price: 1.1,  xp: 1,   eat: .6, color: '#ff9a62', desc: 'Sells for 10% more, and customers eat faster.',    how: 'Win 3 raids',                                     open: S => (S.stats.raidsWon || 0) >= 3 },
     fancy: { name: 'Fancy', time: 1.25, cost: 1.6, serv: 1, price: 1.35, xp: 1.2, eat: 1,  color: '#ffe27a', desc: 'Sells for 35% more. Costs more and takes longer.', how: 'Win 10 raids, or collect 3 tips by visiting friends', open: S => (S.stats.raidsWon || 0) >= 10 || (S.stats.visits || 0) >= 3 },
-    frozen: { name: 'Frozen', time: 2,  cost: .67,  serv: 1, price: 1,    xp: 1,   eat: 1, keep: 2, color: '#d6ccff', desc: 'A third cheaper and keeps twice as long, but takes twice the time.', how: 'Put a Morgue Fridge in your café', open: S => S.items.some(i => i.type === 'fridge') }
+    frozen: { name: 'Frozen', time: 2,  cost: .67,  serv: 1, price: 1,    xp: 1,   eat: 1, keep: 2, color: '#d6ccff', desc: 'A third cheaper and keeps twice as long, but takes twice the time.', how: 'Put a fridge in your café', open: S => fridges(S) > 0 },
+    // the second step of each version: `of` names the first
+    vquick:  { of: 'quick',  name: 'Very Quick',  time: .55, cost: 1.6, serv: 1, price: 1,   xp: .65, eat: 1,   color: '#4ac6ff', desc: 'Ready 45% sooner, for a lot more money.',               how: 'Reach level 14',                                    open: S => S.level >= 14 },
+    vbulk:   { of: 'bulk',   name: 'Very Bulk',   time: 2.2, cost: 3,   serv: 3, price: 1,   xp: 2.2, eat: 1,   color: '#a2f02e', desc: 'Three times the food for three times the cost.',        how: 'Reach level 17',                                    open: S => S.level >= 17 },
+    vspicy:  { of: 'spicy',  name: 'Very Spicy',  time: 1,   cost: 1.35, serv: 1, price: 1.2, xp: 1,   eat: .45, color: '#ff6a3a', desc: 'Sells for 20% more, and nobody sits for long.',         how: 'Win 20 raids',                                      open: S => (S.stats.raidsWon || 0) >= 20 },
+    vfancy:  { of: 'fancy',  name: 'Very Fancy',  time: 1.5, cost: 2.1, serv: 1, price: 1.7, xp: 1.4, eat: 1,   color: '#ffcf2e', desc: 'Sells for 70% more. Costs far more and takes longer.',  how: 'Win 40 raids, or collect 15 tips by visiting friends', open: S => (S.stats.raidsWon || 0) >= 40 || (S.stats.visits || 0) >= 15 },
+    vfrozen: { of: 'frozen', name: 'Very Frozen', time: 3,   cost: .5,  serv: 1, price: 1,   xp: 1,   eat: 1, keep: 3, color: '#b9a6ff', desc: 'Half the cost and keeps three times as long, but takes three times the time.', how: 'Put 2 fridges in your café', open: S => fridges(S) > 1 }
   };
   // stolen dishes can teach their recipe this many levels before it unlocks. Higher values let raids skip the levelling
   const learnEarly = 3;
   // recipe mastery: batches cooked for each star. Every star adds 5% to the price, and always at least $1
   const mastery = [10, 30, 75];
+  // cookbooks: every dish is in exactly one. A book has as many stars as its worst dish, and each new book star pays Brains once
+  const books = [
+    { id: 'diner', name: 'Greasy Classics',  dishes: ['brainburger', 'finger_fries', 'toe_jam', 'maggot_mac', 'spleen_pizza'] },
+    { id: 'raid',  name: 'Raider\'s Secrets', dishes: ['ghost_curry', 'truffle_brain', 'midnight_feast', 'marrow_pie', 'shock_olates'] },
+    { id: 'world', name: 'Around the Underworld', dishes: ['eyeball_soup', 'gut_spaghetti', 'slime_sushi', 'bat_tacos', 'mummy_burrito', 'tongue_twister', 'hydra_hotpot'] },
+    { id: 'slow',  name: 'Low and Slow',     dishes: ['swamp_stew', 'crypt_brisket', 'ghoulash', 'midnight_pudding', 'roast_beast', 'mummy_ham'] },
+    { id: 'pub',   name: 'Pub and Pirates',  dishes: ['bangers_gnash', 'fish_hips', 'kraken_rings', 'scurvy_pie'] },
+    { id: 'party', name: 'Horrid Holidays',  dishes: ['heart_tart', 'pumpkin_guts', 'gingerdead', 'eye_apples'] },
+    { id: 'grave', name: 'Grave Goods',      dishes: ['bone_ribs', 'tombstone_steak', 'rot_roast', 'embalmed_cake', 'grave_banquet', 'reaper_platter'] },
+    { id: 'fire',  name: 'Fire and Fangs',   dishes: ['snake_skewers', 'gulch_chili', 'volcano_wings', 'circus_corndogs'] },
+    { id: 'lab',   name: 'Mad Science',      dishes: ['petri_jelly', 'tube_noodles', 'meteor_balls', 'rocket_shake', 'abduction_nachos'] },
+    { id: 'gear',  name: 'Knights and Gears', dishes: ['dragon_legs', 'steam_dumplings', 'knight_foil', 'gear_gumbo'] }
+  ];
+  const bookPay = [3, 6, 15];
   // catering: three jobs a day from this level. Size is in batches, pay is a multiple of the menu price
   const catering = { lvl: 5, sizes: [2, 3, 5], pay: 1.3, late: .7, brains: [0, 1, 2], hours: 24, renew: 20, who: ['Rotwood Funeral Home', 'The Crypt Club', 'Mayor Mould', 'Gravediggers Union', 'St. Fester Hospital', 'Count\'s Wedding', 'Bog Monster Prom', 'Werewolf Little League'] };
   // food for friends: portions in one order, what the cook is paid for it, and the most visit tips in a day
@@ -111,6 +132,11 @@ DH.Data = (() => {
     stove_gas:     { name: 'Gas Range',        cat: 'stove',  cost: 550,  lvl: 4, charm: 1, speed: 1.3, desc: 'Cooks 30% faster.' },
     stove_cauldron:{ name: 'Witch Cauldron',   cat: 'stove',  cost: 1500, lvl: 7, charm: 4, speed: 1.6, bonus: .15, desc: '60% faster, +15% servings.' },
     stove_inferno: { name: 'Inferno Oven',     cat: 'stove',  cost: 4200, lvl: 11,charm: 5, speed: 2.1, bonus: .25, desc: '110% faster, +25% servings.' },
+    stove_west:    { name: 'Potbelly Stove',   cat: 'stove',  cost: 2600, lvl: 9, charm: 7, speed: 1.8, bonus: .15, desc: '80% faster, +15% servings. Yee-hot.' },
+    stove_spook:   { name: 'Pumpkin Oven',     cat: 'stove',  cost: 5200, lvl: 13, charm: 10, speed: 2.1, bonus: .25, desc: '110% faster, +25% servings. It grins when it is hot.' },
+    stove_castle:  { name: 'Dragon Hearth',    cat: 'stove',  cost: 8000, lvl: 16, charm: 14, speed: 2.2, bonus: .25, desc: '120% faster, +25% servings. Feed the dragon first.' },
+    stove_steam:   { name: 'Steam Range',      cat: 'stove',  cost: 12000, lvl: 20, charm: 18, speed: 2.3, bonus: .25, desc: '130% faster, +25% servings. Whistles while it works.' },
+    stove_space:   { name: 'Laser Oven',       cat: 'stove',  cost: 18000, lvl: 24, charm: 22, speed: 2.4, bonus: .3, desc: '140% faster, +30% servings. Do not look into the oven.' },
     counter_wood:  { name: 'Wood Counter',     cat: 'counter',cost: 70,   lvl: 1, charm: 0, fresh: 1,   desc: 'Holds one dish.' },
     counter_steel: { name: 'Steel Counter',    cat: 'counter',cost: 260,  lvl: 3, charm: 1, fresh: 1.5, desc: 'Food stays fresh 50% longer.' },
     counter_marble:{ name: 'Mausoleum Marble', cat: 'counter',cost: 900,  lvl: 8, charm: 4, fresh: 2.2, desc: 'Food stays fresh 120% longer.' },
@@ -124,9 +150,15 @@ DH.Data = (() => {
     counter_pub:   { name: 'Bar Counter',      cat: 'counter',cost: 620,  lvl: 7, charm: 3, fresh: 1.8, desc: 'Food stays fresh 80% longer.' },
     counter_pirate:{ name: 'Cargo Counter',    cat: 'counter',cost: 2600, lvl: 13, charm: 7, fresh: 2.4, desc: 'Food stays fresh 140% longer.' },
     counter_space: { name: 'Cryo Counter',     cat: 'counter',cost: 8000, lvl: 20, charm: 12, fresh: 2.7, desc: 'Food stays fresh 170% longer.' },
-    sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, desc: 'All cleaning 25% faster.' },
+    sink:          { name: 'Slop Sink',        cat: 'appliance', cost: 220, lvl: 2, charm: 1, max: 3, clean: 1, desc: 'All cleaning 25% faster.' },
+    sink_love:     { name: 'Swan Sink',        cat: 'appliance', cost: 1700, lvl: 8, charm: 7, max: 3, clean: 1, desc: 'All cleaning 25% faster. The swans judge you.' },
+    sink_pirate:   { name: 'Bilge Basin',      cat: 'appliance', cost: 4200, lvl: 14, charm: 12, max: 3, clean: 1, desc: 'All cleaning 25% faster. Mostly seawater.' },
+    sink_space:    { name: 'Zero-G Sink',      cat: 'appliance', cost: 11000, lvl: 23, charm: 19, max: 3, clean: 1, desc: 'All cleaning 25% faster. The water has other plans.' },
     coffin:        { name: 'Nap Coffin',       cat: 'appliance', cost: 260, lvl: 2, charm: 2, w: 2, h: 1, desc: 'Zombies rest 3x faster here.' },
     fridge:        { name: 'Morgue Fridge',    cat: 'appliance', cost: 380, lvl: 3, charm: 1, max: 3, store: 4, desc: 'Keeps 4 stolen dishes fresh for later. All food spoils 35% slower.' },
+    fridge_xmas:   { name: 'Igloo Icebox',     cat: 'appliance', cost: 3200, lvl: 12, charm: 10, max: 3, store: 5, desc: 'Keeps 5 stolen dishes fresh for later. All food spoils 35% slower.' },
+    fridge_lab:    { name: 'Specimen Fridge',  cat: 'appliance', cost: 9000, lvl: 19, charm: 16, max: 3, store: 6, desc: 'Keeps 6 stolen dishes fresh for later. All food spoils 35% slower.' },
+    fridge_space:  { name: 'Cryo Pod',         cat: 'appliance', cost: 16000, lvl: 26, charm: 22, max: 3, store: 8, desc: 'Keeps 8 stolen dishes fresh for later. All food spoils 35% slower.' },
     vending:       { name: 'Organ Vendor',     cat: 'appliance', cost: 650, lvl: 4, charm: 2, income: 3, desc: 'Earns $3 every 20 seconds.' },
     jukebox:       { name: 'Boo-kbox',         cat: 'appliance', cost: 750, lvl: 5, charm: 6, max: 2, desc: 'All customers wait 20% longer.' },
     arcade:        { name: 'Zombie Arcade',    cat: 'appliance', cost: 1300,lvl: 7, charm: 8, income: 7, desc: 'Earns $7 every 20 seconds.' },
@@ -166,6 +198,11 @@ DH.Data = (() => {
     cannon:        { name: 'Deck Cannon',      cat: 'decor',  cost: 4400, lvl: 13, charm: 54, desc: 'For guests who will not pay.' },
     planet_globe:  { name: 'Dead Planet',      cat: 'decor',  cost: 9000, lvl: 19, charm: 76, desc: 'One star. No atmosphere.' },
     alien_tube:    { name: 'Specimen 51',      cat: 'decor',  cost: 12000, lvl: 20, charm: 88, desc: 'It waves when nobody is looking.' },
+    // power tombstones: `uses` charges for raids, filled up again a day after the first one is spent
+    tomb_str:      { name: 'Tombstone of Strength', cat: 'decor', brains: 15, lvl: 5, charm: 4, max: 1, boost: 'str', uses: 5, desc: 'In a raid: your team hits 50% harder for 5 seconds. 5 uses a day.' },
+    tomb_hp:       { name: 'Tombstone of Health', cat: 'decor', brains: 15, lvl: 5, charm: 4, max: 1, boost: 'hp', uses: 5, desc: 'In a raid: heals one zombie completely. 5 uses a day.' },
+    tomb_str2:     { name: 'Strength Tombstone II', cat: 'decor', brains: 35, lvl: 12, charm: 9, max: 1, boost: 'str', uses: 7, desc: 'Adds 7 more uses of Strength a day.' },
+    tomb_hp2:      { name: 'Health Tombstone II', cat: 'decor', brains: 35, lvl: 12, charm: 9, max: 1, boost: 'hp', uses: 7, desc: 'Adds 7 more uses of Health a day.' },
     gargoyle:      { name: 'Gargoyle',         cat: 'decor',  brains: 12, lvl: 3, charm: 26, rare: true, desc: 'Rare raid loot.' },
     disco:         { name: 'Danse Macabre',    cat: 'decor',  brains: 18, lvl: 5, charm: 40, rare: true, desc: 'Rare raid loot. Dead or alive, dance.' },
     golden_brain:  { name: 'Golden Brain',     cat: 'decor',  brains: 40, lvl: 8, charm: 80, rare: true, desc: 'The ultimate flex.' },
@@ -196,6 +233,15 @@ DH.Data = (() => {
     labglass: { name: 'Lab Viewport', cost: 9800, charm: 57 }, starglass: { name: 'Star Window', cost: 15500, charm: 67 },
     loveglass: { name: 'Heart Window', cost: 2200, charm: 26 }, haunted: { name: 'Haunted Window', cost: 3000, charm: 32 }, frosted: { name: 'Frosted Pane', cost: 4700, charm: 41 },
     arrowslit: { name: 'Castle Arch', cost: 7800, charm: 52 }, gearglass: { name: 'Gear Window', cost: 12000, charm: 62 }
+  };
+  // things to hang on the walls. Buy a design once and hang it as often as you like, but its charm counts once. Never reuse a floor, wall or window name: they share S.owned
+  const wallarts = {
+    window: { name: 'Window', cost: 0, lvl: 1, charm: 0 }, chalk: { name: 'Menu Board', cost: 0, lvl: 1, charm: 0 }, lamp: { name: 'Brass Lamp', cost: 0, lvl: 1, charm: 0 }, poster: { name: 'Old Poster', cost: 0, lvl: 1, charm: 0 },
+    art_clock: { name: 'Stopped Clock', cost: 120, lvl: 2, charm: 3 }, art_candles: { name: 'Candle Sconce', cost: 240, lvl: 3, charm: 4 }, art_neon: { name: 'Neon EAT Sign', cost: 420, lvl: 4, charm: 5 },
+    art_moaner: { name: 'The Moaner Lisa', cost: 900, lvl: 6, charm: 7 }, art_beer: { name: 'Zombrew Sign', cost: 1200, lvl: 7, charm: 8 }, art_hearts: { name: 'Heart Garland', cost: 1500, lvl: 8, charm: 9 },
+    art_shoe: { name: 'Unlucky Horseshoe', cost: 1900, lvl: 9, charm: 10 }, art_bats: { name: 'Bat Garland', cost: 2600, lvl: 11, charm: 12 }, art_wreath: { name: 'Dead Wreath', cost: 3100, lvl: 12, charm: 13 },
+    art_wheel: { name: 'Haunted Helm', cost: 4300, lvl: 14, charm: 15 }, art_shield: { name: 'Sword and Shield', cost: 5600, lvl: 16, charm: 17 }, art_night: { name: 'Starry Fright', cost: 7000, lvl: 18, charm: 19 },
+    art_table: { name: 'Table of Goo', cost: 8000, lvl: 19, charm: 20 }, art_gauges: { name: 'Pressure Gauges', cost: 10500, lvl: 21, charm: 22 }, art_king: { name: 'Portrait of a Skull', cost: 14000, lvl: 25, charm: 25 }, art_nebula: { name: 'Nebula Porthole', cost: 18000, lvl: 28, charm: 28 }
   };
   const expansions = [
     { w: 7, h: 7, cost: 0, lvl: 1 }, { w: 8, h: 8, cost: 400, lvl: 2 }, { w: 9, h: 9, cost: 1500, lvl: 4 }, { w: 10, h: 10, cost: 4500, lvl: 6 },
@@ -390,5 +436,5 @@ DH.Data = (() => {
   ];
   // at normal speed, a player who keeps building takes about 30 minutes to level 5, 3 hours to level 10 and 10 hours to level 16. G.load converts saves made with the old, faster curve
   const xpNeed = (l) => Math.round((30 + 75 * (l - 1) + 50 * Math.pow(l - 1, 2.5)) / 10) * 10;
-  return { recipes, versions, learnEarly, mastery, catering, favour, ingredients, furniture, floors, walls, windows, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, review, daily, sets, goals, achievements, xpNeed };
+  return { recipes, versions, learnEarly, mastery, books, bookPay, catering, favour, ingredients, furniture, floors, walls, windows, wallarts, expansions, classes, monsters, customers, names, roles, rivals, perks, premium, review, daily, sets, goals, achievements, xpNeed };
 })();

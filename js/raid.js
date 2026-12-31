@@ -126,8 +126,14 @@ DH.Raid = (() => {
     const free = (a, x, y) => x > .15 && y > .15 && x < GW - .1 && y < H - .1 && !solid[cell(x, y)] && !wall(Math.floor(a.x), Math.floor(x), Math.floor(a.y), Math.floor(y));
     const inside = z => !z.ko && z.x < W + .1, up = f => !f.dead, near = (a, l, w) => { let b = null, m = 1e9; l.forEach(o => { const d = dist(a, o) + (w ? w(o) : 0); if (d < m) { m = d; b = o; } }); return b; };
     const heal = (z, k) => { const v = Math.min(z.max - z.hp, z.max * k); z.hp += v; S.ev('heal', z, Math.round(k * 100)); };
+    // a tombstone's help: 'str' makes the whole team hit harder for a while, 'hp' heals the chosen zombie, or the worst off. false when it would do nothing
+    S.fury = 0; S.boost = (k, z) => {
+      const l = S.zs.filter(inside); if (S.over || S.won || !l.length) return false;
+      if (k === 'str') { if (S.fury > 0) return false; S.fury = 5; l.forEach(z => S.ev('fury', z)); return true; }
+      const t = z && l.includes(z) && z.hp < z.max ? z : l.filter(z => z.hp < z.max).sort((a, b) => a.hp / a.max - b.hp / b.max)[0]; if (!t) return false; heal(t, 1); return true;
+    };
     function hit(a, t, mul = 1) {
-      const d = a.dps * a.rate * mul * rnd(.7, 1.3); t.hurt = .22;
+      const d = a.dps * a.rate * mul * (a.k === 'z' && S.fury > 0 ? 1.5 : 1) * rnd(.7, 1.3); t.hurt = .22;
       if (t.k === 'cust') { t.hp -= 1; S.ev('bite', t); } else { t.hp -= d; t.awake = true; if (a.leech) a.hp = Math.min(a.max, a.hp + d * a.leech); S.ev('hit', t, Math.max(1, Math.round(d))); }
       if (t.hp > 0) return; t.hp = 0;
       if (t.k === 'z') { t.ko = true; t.order = null; t.anim = 'sleep'; S.ev('ko', t); return; }
@@ -179,7 +185,7 @@ DH.Raid = (() => {
     };
     const all = [...S.zs, ...S.foes, ...S.custs];
     S.step = dt => {
-      S.t += dt; all.forEach(a => { a.at = (a.at || 0) + dt; if (a.hurt > 0) a.hurt -= dt; if (a.cd > 0) a.cd -= dt; if (a.dead && !a.gone && (a.fade += dt / 1.15) >= 1) { a.gone = true; S.bones.push({ x: a.x, y: a.y, s: a.boss ? 1.6 : 1 }); } });
+      S.t += dt; if (S.fury > 0) S.fury -= dt; all.forEach(a => { a.at = (a.at || 0) + dt; if (a.hurt > 0) a.hurt -= dt; if (a.cd > 0) a.cd -= dt; if (a.dead && !a.gone && (a.fade += dt / 1.15) >= 1) { a.gone = true; S.bones.push({ x: a.x, y: a.y, s: a.boss ? 1.6 : 1 }); } });
       if (S.over) { // everyone reacts while the banner is up
         const o = S.over; S.zs.forEach(z => { if (z.ko) return; if (o.retreated) go(z, W + 3.6, DY + .5, dt, z.spd * 1.5); else z.anim = 'cheer'; });
         S.foes.forEach(f => { if (!f.dead) { if (o.win) { go(f, W + 3.6, DY + .5, dt, 2); f.anim = 'flee'; } else f.anim = 'cheer'; } }); return;
@@ -228,6 +234,7 @@ DH.Raid = (() => {
       if (k === 'hit') { float(a, '-' + v, a.k === 'z' ? '#ff8a7a' : '#fff', a.k === 'z' ? 13 : 15); if (Math.random() < .4) play('bite'); }
       else if (k === 'bite') { float(a, 'CHOMP', '#ffe14a'); play('bite'); }
       else if (k === 'heal') { float(a, '+' + v, '#a6ff5a', 21); play('eat'); }
+      else if (k === 'fury') { float(a, 'GRRR!', '#ff9a3a', 20); play('angry'); }
       else if (k === 'cash') { fx.push({ x: a.x, y: a.y, z: 112, dx: 0, text: '+$' + v, color: '#ffe14a', size: 14, t: 0 }); play('coin'); }
       else if (k === 'slam') { shake = .45; float(a, 'SLAM!', '#ff5a4a', 24); play('place'); }
       else if (k === 'ko') { float(a, 'K.O.', '#ff5a4a', 22); shake = .25; play('zombie'); if (sel === a) sel = null; }
@@ -247,7 +254,7 @@ DH.Raid = (() => {
     }
     function layer() {
       const sc = Math.min(1.5, dpr * 1.25), x0 = -(H + 11) * 48, x1 = (W + 13) * 48, y0 = -11 * 24 - 200, y1 = (W + H + 13) * 24; bg = document.createElement('canvas'); bg.width = (x1 - x0) * sc; bg.height = (y1 - y0) * sc; bgBox = [x0, y0, x1 - x0, y1 - y0];
-      const g = bg.getContext('2d'); g.scale(sc, sc); g.translate(-x0, -y0); guard(() => F.drawGround(g, W, H, S.DY)); guard(() => F.drawRoom(g, W, H, cfg.floor, cfg.wall, S.DY, cfg.win));
+      const g = bg.getContext('2d'); g.scale(sc, sc); g.translate(-x0, -y0); guard(() => F.drawGround(g, W, H, S.DY)); guard(() => F.drawRoom(g, W, H, cfg.floor, cfg.wall, S.DY, cfg.win, cfg.hung));
       // the rival's name on the left wall
       g.save(); g.transform(1, -.5, 0, 1, -H * 48, H * 24); g.translate(H * 24, -96); const n = opt.rival.name || '', bw = Math.min(H * 48 - 30, 250); g.beginPath(); g.roundRect(-bw / 2, -25, bw, 50, 12); g.fillStyle = cfg.sign; g.fill(); g.lineWidth = 3; g.strokeStyle = OUT; g.stroke(); g.beginPath(); g.roundRect(-bw / 2 + 6, -19, bw - 12, 38, 8); g.fillStyle = '#2b1440'; g.fill();
       let s = 26; g.textAlign = 'center'; g.textBaseline = 'middle'; do g.font = s + 'px ' + FONT; while (g.measureText(n).width > bw - 26 && --s > 9); g.fillStyle = cfg.sign; g.fillText(n, 0, 1); g.restore();
@@ -332,6 +339,13 @@ DH.Raid = (() => {
         const x = vw / 2 - tot / 2 + i * (s + 6), on = sel === z; box(x, py - (on ? 6 : 0), s, s, 11, z.ko ? '#4a4156' : on ? '#d8ff8a' : z.order ? '#ffcf7a' : '#8f6cc0', on ? 4 : 3); ctx.globalAlpha = z.ko ? .4 : 1;
         ctx.drawImage(cached('p' + i, 64, 64, g => { g.translate(32, 32); C.portrait(g, Object.assign({}, z.look, { skinTone: z.cls }), true, 60, 0, 'happy'); }), x + 2, py - (on ? 6 : 0) + 2, s - 4, s - 4); ctx.globalAlpha = 1;
         if (z.ko) icon('zzz', x + s / 2, py + s / 2, s * .55); bar(x + s / 2, py + s + 6, s - 6, 7, z.hp / z.max, zcol(z.hp / z.max)); btns.push({ x: x - 3, y: py - 8, w: s + 6, h: s + 30, f: () => { if (!z.ko && !S.over) { sel = on ? null : z; play('click'); } } });
+      });
+      // tombstones, on the right edge
+      if (opt.tomb) ['str', 'hp'].filter(k => opt.tomb(k).cap).forEach((k, i) => {
+        const left = opt.tomb(k).left, x = vw - 68 - sl, y = Math.max(76, vh * .42 - 68) + i * 76, on = k === 'str' && S.fury > 0; box(x, y, 58, 66, 12, on ? '#ff9a3a' : left ? '#7a4fa8' : '#4a4156', 3); ctx.globalAlpha = left || on ? 1 : .45;
+        ctx.drawImage(cached('tomb_' + k, 100, 100, g => { g.translate(50, 86); F.draw(g, 'tomb_' + k, 1); if (F.hasDynamic('tomb_' + k)) F.drawDynamic(g, 'tomb_' + k, 1, 1, { on: true }); }), x + 3, y - 1, 52, 52); ctx.globalAlpha = 1;
+        text(on ? Math.ceil(S.fury) + 's' : k === 'str' ? 'RAGE' : 'HEAL', x + 29, y + 56, 12, '#fff'); box(x + 41, y - 7, 24, 20, 10, left ? '#6fe03a' : '#8a7f96', 2.5); text('' + left, x + 53, y + 4, 12, '#fff');
+        btns.push({ x: x - 4, y: y - 5, w: 66, h: 74, f: () => { if (left && S.boost(k, sel)) opt.useTomb(k); else play('error'); } });
       });
       // loot tray
       cashShown += (S.cash - cashShown) * Math.min(1, dt * 6); const lw = 104 + S.stolen.length * 48, flat = vw > vh && vh <= 520, ly = flat ? 72 : py - 52, lx = flat ? 10 + sl : vw / 2 - lw / 2; box(lx, ly, lw, 38, 13, 'rgba(58,32,84,.92)', 3); icon('cash', lx + 21, ly + 19, 28); text('$' + Math.round(cashShown), lx + 40, ly + 20, 15, '#ffe14a', 'left');
