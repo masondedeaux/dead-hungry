@@ -158,7 +158,8 @@ DH.UI = (() => {
     fridge() {
       fridgeSeen = fridgeKey();
       const l = G.S.fridge;
-      return { title: 'Fridge', icon: 'fridge', small: true, body: `<p class="lead">${l.length} / ${G.fridgeSpace()} dishes. Food in here never spoils.${l.some(d => !G.findCounter(d.r)) ? ' You need a free counter to serve a grey one.' : ''}</p>${l.length ? `<div class="picks all">${l.map(d => pickRow(d, (q, can) => btn('fridgeserve:' + q.r, 'Serve', 'green sm', !G.findCounter(q.r)) + (can ? btn('fridgelearn:' + q.r, 'Learn', 'orange sm') : ''))).join('')}</div>` : '<p class="lead">Nothing in here yet. Steal dishes in a raid and choose Keep.</p>'}` };
+      const magic = G.S.items.some(i => G.def(i).gift) ? G.giftReady() ? `<p class="lead">${btn('gift', 'Take today\'s free dish', 'orange')}</p>` : '<p class="lead">The Magic Fridge makes a new free dish tomorrow.</p>' : '';
+      return { title: 'Fridge', icon: 'fridge', small: true, body: `${magic}<p class="lead">${l.length} / ${G.fridgeSpace()} dishes. Food in here never spoils.${l.some(d => !G.findCounter(d.r)) ? ' You need a free counter to serve a grey one.' : ''}</p>${l.length ? `<div class="picks all">${l.map(d => pickRow(d, (q, can) => btn('fridgeserve:' + q.r, 'Serve', 'green sm', !G.findCounter(q.r)) + (can ? btn('fridgelearn:' + q.r, 'Learn', 'orange sm') : ''))).join('')}</div>` : '<p class="lead">Nothing in here yet. Steal dishes in a raid and choose Keep.</p>'}` };
     },
     settings() { const s = G.S.set; return { title: 'Settings', icon: 'settings', small: true, body: `<div class="nameit"><label for="cafe">Café name</label><input id="cafe" maxlength="16" autocomplete="off" value="${G.S.name}">${btn('rename', 'Save', 'green sm')}</div><div class="sets"><button data-a="tog:sfx">${ic(s.sfx ? 'sound_on' : 'sound_off', 46)}<b>Sound ${s.sfx ? 'on' : 'off'}</b></button><button data-a="tog:music">${ic(s.music ? 'music_on' : 'music_off', 46)}<b>Music ${s.music ? 'on' : 'off'}</b></button><button data-a="speed">${ic('speed' + s.speed, 46)}<b>Speed ${s.speed}x</b></button><button data-a="tog:goals">${ic('goal', 46)}<b>Goals ${s.goals ? 'shown' : 'hidden'}</b></button><button data-a="tog:pops">${ic('trophy', 46)}<b>Award pop-ups ${s.pops ? 'on' : 'off'}</b></button><button data-a="retut">${ic('hand', 46)}<b>Replay tutorial</b></button></div><p class="rd">Drag to look around, scroll or pinch to zoom. Space pauses, 1 to 3 set speed, R rotates, Esc closes.<br>You are playing Save ${G.slot} of ${G.SLOTS}. It saves itself every few seconds.</p><div class="acts">${btn('save', 'Save now', 'green')}${btn('menu', 'Switch save', 'purple')}${btn(tab.sure ? 'reset!' : 'reset', tab.sure ? 'Tap again to erase Save ' + G.slot : 'Erase this save', 'red')}</div>` }; }
   };
@@ -202,9 +203,10 @@ DH.UI = (() => {
   const pickHtml = () => {
     const left = picks.filter(d => !d.done), space = G.fridgeSpace();
     const tips = [left.some(d => !G.findCounter(d.r)) && (left.some(d => !G.findCounter(d.r) && G.canStore(d.r)) ? 'No free counter for some dishes. Keep them for later, or sell them cheaply.' : 'No free counter for some dishes, so serving them means selling them cheaply.'), left.length && !space && (G.S.level >= D.furniture.fridge.lvl ? 'Buy a Morgue Fridge in Build to keep stolen dishes for later.' : `At level ${D.furniture.fridge.lvl} you can buy a Morgue Fridge to keep stolen dishes for later.`), space && left.some(d => !G.canStore(d.r)) && 'Your fridge is full.', picks.some(d => d.kept) && 'Tap your fridge any time to serve or learn what you kept.'].filter(Boolean);
-    return `<h1>${pickTitle}</h1><p>Serve it to your customers${space ? ', keep it for later,' : ','} or give up the portions to learn the recipe for good.</p><div class="picks">${picks.map(d => pickRow(d, (q, can) =>
+    return `<h1>${pickTitle}</h1><p>Serve it to your customers${space ? ' or keep it for later' : ''}.${picks.some(d => G.canLearn(d.r)) ? ' You can also give up the portions to learn a new recipe for good.' : ''}</p><div class="picks">${picks.map(d => pickRow(d, (q, can) =>
       btn('lootserve:' + q.r, G.findCounter(q.r) ? 'Serve' : 'Sell $' + fmt(G.lootPrice(q)), 'green sm') + (can ? btn('lootlearn:' + q.r, 'Learn', 'orange sm') : '') + (G.canStore(q.r) ? btn('lootkeep:' + q.r, 'Keep', 'purple sm') : ''))).join('')}</div>${tips.map(t => `<p>${t}</p>`).join('')}${left.length ? '' : btn('pop', 'Done', 'green big')}`;
   };
+  const takeGift = () => { if (!G.takeGift()) return false; U.close(); askLoot('Free dish of the day'); return true; };
   const askLoot = (title = 'Stolen food') => { if (G.S.loot.length) U.popup(() => { if (!G.S.loot.length) return ''; pickTitle = title; picks = G.S.loot.map(d => ({ r: d.r, n: d.n })); return pickHtml(); }); };
   const picking = () => popped && !!$('#modal .pick:not(.done)');
   function decide(r, how) {
@@ -283,6 +285,7 @@ DH.UI = (() => {
     if (i.dish) { if (i.dish.bad) G.toss(i); else U.toast({ msg: `${i.dish.n} servings of ${G.dishName(i.dish.r, i.dish.v)}, fresh for ${mmss(i.dish.t)}`, icon: i.dish.r }); return; }
     if (i.dirty) return G.tapClean(i);
     if (cat === 'table') { const ch = G.VEC.map((v, r) => G.itemAt(i.x - v[0], i.y - v[1], 'chair')).find((c, r) => c && c.rot === r && c.dirty); if (ch) return G.tapClean(ch); }
+    if (G.def(i).gift && takeGift()) return;
     if (G.def(i).store) return U.open('fridge');
     if (G.def(i).boost) { const t = G.tomb(G.def(i).boost); return U.toast({ msg: `${G.def(i).name}. ${t.left} of ${t.cap} uses left${t.left < t.cap ? '. Full again in ' + until(t.until) : ''}`, icon: G.def(i).boost === 'str' ? 'muscle' : 'heart' }); }
     if (cat === 'appliance' || cat === 'decor') U.toast({ msg: `${G.def(i).name}. ${G.def(i).desc}`, icon: 'plant' });
@@ -337,6 +340,7 @@ DH.UI = (() => {
       case 'save': if (G.save(true)) U.toast({ msg: 'Game saved', icon: 'check' }); return; case 'reset': tab.sure = true; return render(); case 'reset!': if (!S.online) return G.reset(); G.noSave = true; Net.forget(G.slot).then(G.reset); return;
       case 'retut': U.close(); S.tut = 0; S.open = true; tutShow(); return;
       case 'pop': G.sfx('click'); return closePop(); case 'lootserve': return decide(b); case 'lootlearn': return decide(b, 'learn'); case 'lootkeep': return decide(b, 'keep');
+      case 'gift': if (!tapWait()) takeGift(); return;
       case 'fridgeserve': { if (tapWait()) return; const o = G.serveLoot(b, 'fridge'); if (!o && S.fridge.some(d => d.r === b)) { G.sfx('error'); U.toast({ msg: 'No free counter! Buy one in Build.', icon: 'warning', kind: 'bad' }); } else if (o) U.toast({ msg: `${o.n} portions of ${D.recipes[b].name} are on the counter`, icon: b }); return render(); }
       case 'fridgelearn': if (tapWait()) return; if (G.learnLoot(b, 'fridge')) U.toast({ msg: `You learned <b>${D.recipes[b].name}</b>!`, icon: b, kind: 'gold' }); return render(); case 'tut': return tutNext(); case 'tutskip': S.tut = 99; tutShow(); return; case 'lessonskip': S.lesson = 1; G.sfx('click'); return;
       case 'start': return start(+b);

@@ -24,7 +24,7 @@ DH.Game = (() => {
       v: 1, cash: 500, brains: 5, xp: 0, level: 1, rep: 22, exp: 0, floor: 'cracked', wall: 'rundown', owned: { cracked: 1, rundown: 1 },
       items: [it('stove_rusty', 1, 0, 1), it('counter_wood', 3, 0, 1), it('table_crate', 2, 3, 0), it('chair_crate', 1, 3, 0), it('table_crate', 3, 5, 0), it('chair_crate', 2, 5, 0), it('plant_dead', 0, 6, 0)],
       staff: [], messes: [], ingr: { ghost_pepper: 1, grave_truffle: 0, moon_salt: 0 }, inv: {}, perks: {}, stats: {}, ach: {}, goalsDone: [], goalsBase: 0, tut: 0, rivals: {}, window: 'boarded', open: true, awayRule: 1, pace: 2, learned: {}, loot: [], fridge: [], name: 'Dead Hungry', crypt: [], invSeen: 0, online: false, code: '', friends: [], raidSeen: '', raidLog: [], made: {}, cater: { offers: [], order: null, next: 0 }, visits: {}, asked: {}, gotOrders: [], sending: null,
-      review: { stars: 0, until: 0, tasks: [] }, day: { n: 0, streak: 0, base: 0, paid: false }, lesson: 0, hung: {}, books: {}, tomb: {},
+      review: { stars: 0, until: 0, tasks: [] }, day: { n: 0, streak: 0, base: 0, paid: false }, lesson: 0, hung: {}, books: {}, tomb: {}, gift: 0,
       set: { sfx: true, music: true, speed: 1, goals: true, pops: true }, time: 0, last: Date.now(), seen: {}
     };
     const look = DH.Chars && DH.Chars.randomLook ? DH.Chars.randomLook('local', Math.random) : { type: 'local' };
@@ -67,6 +67,7 @@ DH.Game = (() => {
     o.day = { n: num(dy.n), streak: clamp(Math.floor(num(dy.streak)), 0, D.daily.days), base: Math.max(0, num(dy.base)), paid: dy.paid === true };
     o.hung = G.cleanHung(o.hung); const bk = nums(o.books); o.books = Object.fromEntries(D.books.filter(b => bk[b.id]).map(b => [b.id, clamp(Math.floor(bk[b.id]), 0, D.mastery.length)]));
     const tb = obj(o.tomb); o.tomb = Object.fromEntries(['str', 'hp'].filter(k => tb[k]).map(k => [k, { n: Math.max(0, num(tb[k].n)), until: num(tb[k].until) }]));
+    o.gift = Math.max(0, num(o.gift)); // the day the Magic Fridge last paid out
     o.crypt = (Array.isArray(o.crypt) ? o.crypt : []).filter(z => z && D.monsters[z.cls]);
     o.items.forEach(i => { [i.cook, i.dish].forEach(f => { if (f && !Object.keys(D.versions).includes(f.v)) delete f.v; }); if (i.cook && !D.recipes[i.cook.r]) i.cook = null; if (i.dish) { if (!D.recipes[i.dish.r]) i.dish = null; else i.dish.res = 0; } });
     [...o.staff, ...o.crypt].forEach(z => { if (!D.classes[z.cls]) z.cls = 'shambler'; if (!D.roles[z.role]) z.role = 'auto'; ['spd', 'str', 'en'].forEach(k => { z[k] = Number(z[k]) || 3; }); ['up', 'away', 'hunger'].forEach(k => { z[k] = Number(z[k]) || 0; }); if (!(z.e >= 0)) z.e = 100; });
@@ -440,8 +441,9 @@ DH.Game = (() => {
       z.task.pot = s; return true;
     },
     clean(z) {
-      const l = [...items('chair').filter(c => c.dirty && !c.claim), ...G.S.messes.filter(m => !m.claim), ...G.S.items.filter(i => !i.claim && ((i.cook && i.cook.phase === 'spoiled') || (i.dish && i.dish.bad)))]; const o = near(z, l); if (!o) return false; o.claim = z.id;
-      const mess = o.k !== undefined && !o.type, was = [o.cook, o.dish, o.dirty], dur = work(z, 1.5) / (1 + Math.min(3, countHas('clean')) * .25) / (.85 + z.str * .04);
+      const l = [...items('chair').filter(c => c.dirty && !c.claim), ...G.S.messes.filter(m => !m.claim), ...G.S.items.filter(i => !i.claim && ((i.cook && i.cook.phase === 'spoiled') || (i.dish && i.dish.bad)))]; const o = near(z, l), mess = o && o.k !== undefined && !o.type; if (!o) return false;
+      if (mess && !path(z.x, z.y, at(o.x, o.y))) { G.S.messes = G.S.messes.filter(m => m !== o); return false; } // furniture shut this spill in: drop it, or every zombie would try for it forever
+      o.claim = z.id; const was = [o.cook, o.dish, o.dirty], dur = work(z, 1.5) / (1 + Math.min(3, countHas('clean')) * .25) / (.85 + z.str * .04);
       setTask(z, 'clean', [mess ? { tile: [o.x, o.y] } : { go: o }, { work: dur, anim: mess ? 'mop' : 'clean' }, { run() { cleanUp(o, z.x, z.y); } }], () => mess ? G.S.messes.includes(o) : G.S.items.includes(o) && o.cook === was[0] && o.dish === was[1] && o.dirty === was[2], () => { if (o.claim === z.id) delete o.claim; }); return true; // stop if someone else cleared it, or new food would be thrown away
     },
     eat(z) {
@@ -722,6 +724,9 @@ DH.Game = (() => {
     if (!G.canStore(r)) return false; const d = takeLoot(r); if (!d) return false; const had = G.S.fridge.find(f => f.r === r);
     if (had) had.n += d.n; else G.S.fridge.push({ r, n: d.n }); sfx('place'); G.save(); return true;
   };
+  // the Magic Fridge: one batch of a dish the player knows, once per calendar day and per save, however many fridges were bought and sold
+  G.giftReady = () => { const S = G.S, t = today(); if (S.gift > t + 1) S.gift = t; return t > S.gift && countHas('gift') > 0; }; // the clock was far ahead: wait one day at most
+  G.takeGift = () => { if (!G.giftReady()) return null; const r = pick(Object.keys(D.recipes).filter(k => G.known(k) && !D.recipes[k].slow)); G.S.gift = today(); G.gainDish(r, D.recipes[r].serv); sfx('unlock'); G.save(); return r; };
   // returns { n } when served, { cash } when sold, null when the dish is not there. Fridge food is never sold, it waits for a counter
   G.serveLoot = (r, from) => {
     const ct = G.findCounter(r); if (from === 'fridge' && !ct) return null; const d = takeLoot(r, from); if (!d) return null; let res;
