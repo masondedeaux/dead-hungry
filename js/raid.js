@@ -220,7 +220,7 @@ DH.Raid = (() => {
   /* ---------- view ---------- */
   function start(cv, opt, onDone) {
     const S = Sim(opt), F = DH.Furn, C = DH.Chars, I = DH.Icons, cfg = S.cfg, W = S.W, H = S.H, ctx = cv.getContext('2d'), P = (x, y, z = 0) => [(x - y) * 48, (x + y) * 24 - z];
-    const cam = { x: 0, y: 0, z: 1 }, fx = [], loot = [], btns = []; let vw = 0, vh = 0, dpr = 1, t = 0, last = 0, raf = 0, dead = false, sent = false, sel = null, shake = 0, hint = 9, endT = 0, bg = null, bgBox = null, drag = null, panT = 0, cashShown = 0;
+    const cam = { x: 0, y: 0, z: 1 }, fx = [], loot = [], btns = []; let vw = 0, vh = 0, sl = 0, dpr = 1, t = 0, last = 0, raf = 0, dead = false, sent = false, sel = null, shake = 0, hint = 9, endT = 0, bg = null, bgBox = null, drag = null, panT = 0, cashShown = 0;
     const play = n => { if (DH.Audio) DH.Audio.play(n); }, guard = f => { ctx.save(); try { f(); } catch (e) { if (!guard.w) { guard.w = 1; console.warn('raid draw', e); } } ctx.restore(); };
     const toScreen = (x, y, z = 0) => { const [a, b] = P(x, y, z); return [(a - cam.x) * cam.z + vw / 2, (b - cam.y) * cam.z + vh / 2]; }, toWorld = (sx, sy) => [(sx - vw / 2) / cam.z + cam.x, (sy - vh / 2) / cam.z + cam.y];
     const float = (a, text, color, size = 15) => fx.push({ x: a.x, y: a.y, z: a.boss ? 120 : 84, dx: rnd(-10, 10), text, color, size, t: 0 });
@@ -242,7 +242,7 @@ DH.Raid = (() => {
     const mid = P(W / 2 + .4, H / 2);
     function clampCam() { const s = (W + H); cam.x = clamp(cam.x, mid[0] - s * 30, mid[0] + s * 30); cam.y = clamp(cam.y, mid[1] - s * 18 - 40, mid[1] + s * 18); }
     function resize() {
-      dpr = Math.min(2, window.devicePixelRatio || 1); vw = cv.clientWidth || window.innerWidth; vh = cv.clientHeight || window.innerHeight; cv.width = vw * dpr; cv.height = vh * dpr;
+      sl = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sl')) || 0; dpr = Math.min(2, window.devicePixelRatio || 1); vw = cv.clientWidth || window.innerWidth; vh = cv.clientHeight || window.innerHeight; cv.width = vw * dpr; cv.height = vh * dpr;
       cam.z = clamp(Math.min((vw - 16) / ((W + H) * 48 + 90), (vh - 210) / ((W + H) * 24 + 150)), opt.visit ? .27 : .5, 1.6); cam.x = mid[0]; cam.y = mid[1] - 50 + 20 / cam.z; if (!opt.visit && (W + H) * 48 * cam.z > vw) { const d = P(W - 1, S.DY + .5); cam.x = d[0]; }
     }
     function layer() {
@@ -305,7 +305,7 @@ DH.Raid = (() => {
     }
     function visitHud() {
       const r = opt.rival, but = (x, y, w, h, s, col, f) => { box(x, y, w, h, 13, col, 3); text(s, x + w / 2, y + h / 2 + 1, 17, '#fff'); btns.push({ x, y, w, h, f }); }, leave = o => { if (!sent) { sent = true; destroy(); onDone && onDone(o); } };
-      but(10, 10, 84, 44, 'Back', '#7a4fa8', () => leave({}));
+      but(10 + sl, 10, 84, 44, 'Back', '#7a4fa8', () => leave({}));
       const cx = vw < 560 ? vw / 2 + 44 : vw / 2; let fs = 23; do ctx.font = fs + 'px ' + FONT; while (ctx.measureText(r.name).width > vw - 210 + (vw < 560 ? 70 : 0) && --fs > 12); text(r.name, cx, 24, fs, '#ffe14a'); text('Level ' + r.level + '  Defence ' + r.def, cx, 46, 13, '#fff');
       if (sel) { const c = DH.Data.classes[sel.cls], w = Math.min(vw - 24, 330), x = vw / 2 - w / 2, y = vh - 138; box(x, y, w, 56, 14, 'rgba(58,32,84,.94)', 3); ctx.drawImage(cached('v' + sel.id, 64, 64, g => { g.translate(32, 32); C.portrait(g, Object.assign({}, sel.look, { skinTone: sel.cls }), true, 60, 0, 'happy'); }), x + 4, y + 2, 52, 52); text(sel.name, x + 64, y + 19, 16, '#d8ff9a', 'left'); text(c.name + '  Power ' + sel.pw, x + 64, y + 39, 13, '#fff', 'left'); } else text('Tap a zombie to meet them', vw / 2, vh - 92, 14, '#fff');
       const row = [opt.tip && ['TIPS $' + opt.tip.cash + (opt.tip.brains ? ' +brain' : ''), '#4f9a1c', () => { const t = opt.tip; opt.tip = null; opt.onTip && opt.onTip(t); }], opt.canRaid && ['RAID', '#c7342c', () => leave({ raid: true })]].filter(Boolean), bw = Math.min(180, (vw - 36) / 2);
@@ -314,8 +314,8 @@ DH.Raid = (() => {
     function hud(dt) {
       btns.length = 0; const boss = S.boss, narrow = vw < 560;
       if (opt.visit) return visitHud();
-      box(10, 10, 62, 54, 12, '#7a4fa8', 3); btns.push({ x: 10, y: 10, w: 62, h: 54, f: () => S.finish(false, true) });
-      ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(28, 17); ctx.lineTo(28, 45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(29, 18); for (let i = 0; i <= 8; i++) ctx.lineTo(29 + i * 3.4, 18 + Math.sin(i * .8 + t * 5) * 2); for (let i = 8; i >= 0; i--) ctx.lineTo(29 + i * 3.4, 34 + Math.sin(i * .8 + t * 5) * 2); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); text('RETREAT', 41, 54, 10, '#fff');
+      ctx.save(); ctx.translate(sl, 0); box(10, 10, 62, 54, 12, '#7a4fa8', 3); btns.push({ x: 10 + sl, y: 10, w: 62, h: 54, f: () => S.finish(false, true) });
+      ctx.lineCap = 'round'; ctx.lineWidth = 5; ctx.strokeStyle = OUT; ctx.beginPath(); ctx.moveTo(28, 17); ctx.lineTo(28, 45); ctx.stroke(); ctx.beginPath(); ctx.moveTo(29, 18); for (let i = 0; i <= 8; i++) ctx.lineTo(29 + i * 3.4, 18 + Math.sin(i * .8 + t * 5) * 2); for (let i = 8; i >= 0; i--) ctx.lineTo(29 + i * 3.4, 34 + Math.sin(i * .8 + t * 5) * 2); ctx.closePath(); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 2.5; ctx.stroke(); text('RETREAT', 41, 54, 10, '#fff'); ctx.restore();
       const bw = Math.min(340, vw - (narrow ? 130 : 220)), bx = narrow ? 90 + bw / 2 + 10 : vw / 2; text(boss.name, bx, 21, narrow ? 15 : 19, '#ffe14a'); bar(bx, 36, bw, 15, boss.hp / boss.max, '#ff4a3a'); icon('star', bx - bw / 2 - 2, 43, 34);
       const left = S.foes.filter(f => !f.dead && !f.boss).length; text(S.won ? 'The boss is down!' : left ? left + (cfg.zeds ? ' zombie' : ' cook') + (left > 1 ? 's' : '') + ' standing' : 'Finish the boss!', bx, 64, 12, '#fff');
       // zombie portraits
@@ -326,14 +326,14 @@ DH.Raid = (() => {
         if (z.ko) icon('zzz', x + s / 2, py + s / 2, s * .55); bar(x + s / 2, py + s + 6, s - 6, 7, z.hp / z.max, zcol(z.hp / z.max)); btns.push({ x: x - 3, y: py - 8, w: s + 6, h: s + 30, f: () => { if (!z.ko && !S.over) { sel = on ? null : z; play('click'); } } });
       });
       // loot tray
-      cashShown += (S.cash - cashShown) * Math.min(1, dt * 6); const lw = 104 + S.stolen.length * 48, ly = py - 52, lx = vw / 2 - lw / 2; box(lx, ly, lw, 38, 13, 'rgba(58,32,84,.92)', 3); icon('cash', lx + 21, ly + 19, 28); text('$' + Math.round(cashShown), lx + 40, ly + 20, 15, '#ffe14a', 'left');
+      cashShown += (S.cash - cashShown) * Math.min(1, dt * 6); const lw = 104 + S.stolen.length * 48, flat = vw > vh && vh <= 520, ly = flat ? 72 : py - 52, lx = flat ? 10 + sl : vw / 2 - lw / 2; box(lx, ly, lw, 38, 13, 'rgba(58,32,84,.92)', 3); icon('cash', lx + 21, ly + 19, 28); text('$' + Math.round(cashShown), lx + 40, ly + 20, 15, '#ffe14a', 'left');
       S.stolen.forEach((d, i) => { const x = lx + 116 + i * 48; if (loot.some(l => l.r === d.r)) return; icon(d.r, x, ly + 17, 34); text('' + d.n, x + 13, ly + 29, 12, '#fff'); });
       loot.forEach(l => { l.t += dt / .7; const i = S.stolen.findIndex(d => d.r === l.r), k = clamp(l.t, 0, 1), e = k * k; icon(l.r, l.x + (lx + 116 + i * 48 - l.x) * e, l.y + (ly + 17 - l.y) * e - Math.sin(k * Math.PI) * 60, 46 - 12 * k); if (l.t >= 1) play('coin'); }); for (let i = loot.length; i--;) if (loot[i].t >= 1) loot.splice(i, 1);
       if (hint > 0 && !S.over) { hint -= dt; ctx.globalAlpha = Math.min(1, hint); const h = 'Tap a zombie, then tap who to eat', fs = Math.min(21, vw / 21); text(h, vw / 2, narrow ? 92 : 96, fs, '#fff'); ctx.globalAlpha = 1; }
       if (S.over) { const o = S.over, k = clamp((1.6 - endT) * 5, 0, 1), sz = Math.min(84, vw / 8) * (1.6 - .6 * k); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(28,10,44,.6)'; ctx.fillRect(0, vh / 2 - 70, vw, 140); text(o.win ? 'WON!' : o.retreated ? 'RETREATED' : 'DRIVEN OFF', vw / 2, vh / 2 + 2, sz, o.win ? '#a6ff5a' : o.retreated ? '#fff' : '#ff6a5a'); ctx.globalAlpha = 1; }
     }
     function frame(now) {
-      if (dead) return; raf = requestAnimationFrame(frame); const dt = clamp((now - last) / 1000 || 0, 0, .05); last = now; t += dt; S.step(dt); if (shake > 0) shake -= dt;
+      if (dead) return; raf = requestAnimationFrame(frame); if (cv.clientWidth && (cv.clientWidth !== vw || cv.clientHeight !== vh)) resize(); const dt = clamp((now - last) / 1000 || 0, 0, .05); last = now; t += dt; S.step(dt); if (shake > 0) shake -= dt;
       for (let i = fx.length; i--;) if ((fx[i].t += dt) > 1.1) fx.splice(i, 1);
       if (sel && sel.ko) sel = null;
       // small screens cannot show the whole room: drift towards the action until the player pans
@@ -365,7 +365,7 @@ DH.Raid = (() => {
     const move = e => { if (!drag || drag.id !== e.pointerId) return; const p = pos(e), dx = p[0] - drag.p[0], dy = p[1] - drag.p[1]; drag.m += Math.hypot(dx, dy); drag.p = p; if (drag.m > 9) { cam.x -= dx / cam.z; cam.y -= dy / cam.z; panT = 5; clampCam(); } };
     const upEv = e => { if (!drag || drag.id !== e.pointerId) return; const d = drag; drag = null; if (e.type === 'pointerup' && d.m <= 9) tap(...pos(e)); };
     const wheel = e => { e.preventDefault(); cam.z = clamp(cam.z * Math.exp(-e.deltaY * .0012), .4, 2.2); };
-    const on = [[cv, 'pointerdown', down], [cv, 'pointermove', move], [cv, 'pointerup', upEv], [cv, 'pointercancel', upEv], [cv, 'wheel', wheel, { passive: false }], [window, 'resize', resize]], touch = cv.style.touchAction;
+    const on = [[cv, 'pointerdown', down], [cv, 'pointermove', move], [cv, 'pointerup', upEv], [cv, 'pointercancel', upEv], [cv, 'wheel', wheel, { passive: false }]], touch = cv.style.touchAction;
     function destroy() { if (dead) return; dead = true; cancelAnimationFrame(raf); on.forEach(l => l[0].removeEventListener(l[1], l[2])); cv.style.touchAction = touch; cache.clear(); bg = null; }
     on.forEach(l => l[0].addEventListener(l[1], l[2], l[3])); cv.style.touchAction = 'none'; resize(); layer(); last = performance.now(); raf = requestAnimationFrame(frame);
     return { retreat: () => S.finish(false, true), destroy };

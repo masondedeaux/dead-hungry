@@ -97,7 +97,7 @@ DH.Render = (() => {
   function tileDiamond(x, y, w = 1, h = 1) { const a = P(x, y), b = P(x + w, y), c = P(x + w, y + h), d = P(x, y + h); ctx.beginPath(); ctx.moveTo(...a); ctx.lineTo(...b); ctx.lineTo(...c); ctx.lineTo(...d); ctx.closePath(); }
 
   R.draw = dt => {
-    R.t += dt; const S = G.S; if (!S) return; if (G.bgDirty || !bg) drawBg();
+    R.t += dt; const S = G.S; if (!S) return; if (vw !== innerWidth || vh !== innerHeight) { resize(); R.fit(); } /* a turning phone can report its old size when 'resize' fires */ if (G.bgDirty || !bg) drawBg();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.fillStyle = edge[0]; ctx.fillRect(0, 0, vw, vh / 2); ctx.fillStyle = edge[1]; ctx.fillRect(0, vh / 2, vw, vh / 2);
     const sh = G.shake > 0 ? G.shake * 14 : 0; R.off += (R.offT - R.off) * Math.min(1, dt * 9); ctx.translate(vw / 2 + Math.sin(R.t * 71) * sh, vh / 2 + R.off + Math.cos(R.t * 63) * sh); ctx.scale(R.cam.z, R.cam.z); ctx.translate(-R.cam.x, -R.cam.y);
     ctx.drawImage(bg, bgInfo.x, bgInfo.y, bgInfo.w, bgInfo.h);
@@ -149,7 +149,7 @@ DH.Render = (() => {
   };
 
   R.init = canvas => {
-    cv = canvas; ctx = cv.getContext('2d'); resize(); window.addEventListener('resize', () => { resize(); R.fit(); });
+    cv = canvas; ctx = cv.getContext('2d'); resize();
     const ps = new Map(); let moved = 0, start = null, pinch = 0, dragGhost = false, grab = null, off = null;
     cv.addEventListener('pointerdown', e => {
       try { cv.setPointerCapture(e.pointerId); } catch (_) { /* synthetic events */ } ps.set(e.pointerId, [e.clientX, e.clientY]); moved = 0; start = [e.clientX, e.clientY];
