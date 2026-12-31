@@ -10,43 +10,44 @@ DH.Raid = (() => {
   const DECOR = { a: 'statue_angel', b: 'barrel_toxic', c: 'candles', f: 'fridge', g: 'golden_brain', h: 'arcade', j: 'jukebox', k: 'sink', m: 'gumball', n: 'lamp_lantern', p: 'plant_dead', q: 'aquarium', s: 'skeleton', t: 'tv', v: 'plant_flytrap', w: 'fountain_slime', y: 'gargoyle', '~': 'rug_web', o: 'disco', x: 'rocket_statue', i: 'tiki_idol', z: 'brain_jar' };
   const RIVALS = {
     sunny: { floor: 'checker', wall: 'diner', win: 'gingham', door: 4, k: 1.24, table: 'table_diner', chair: 'chair_diner', stove: 'stove_rusty', counter: 'counter_wood', sign: '#ffb52b', cook: 'Fry Cook', boss: 'Sunny Griddle',
-      look: { shirt: '#ffd23f', hat: null, hair: 'afro', hairColor: '#e2703b', beard: 'stache', build: 1.12 }, dishes: [['toe_jam', 8], ['brainburger', 8], ['eyeball_soup', 8]],
+      look: { head: 'round', shirt: '#ffd23f', shirtStyle: 'hawaii', hat: null, hair: 'afro', hairColor: '#e2703b', beard: 'stache', build: 1.12 }, dishes: [['toe_jam', 8], ['brainburger', 8], ['eyeball_soup', 8]],
       map: ['SSf...pm', '..B..K..', 'CC..C...', '........', '.RTL.K..', '........', 'nRTl.rTl', 'p.......'] },
     bbq: { floor: 'wood', wall: 'brick', win: 'boarded', door: 3, k: 1.34, table: 'table_crate', chair: 'chair_crate', stove: 'stove_gas', counter: 'counter_wood', sign: '#ff5a3a', cook: 'Pit Hand', boss: 'Big Bubba',
-      look: { shirt: '#c8402f', shirtStyle: 'overalls', hat: 'cap', hatColor: '#c8402f', hair: 'mullet', hairColor: '#7a4522', beard: 'full', sleeve: 'short', build: 1.3 }, dishes: [['finger_fries', 9], ['maggot_mac', 9], ['bone_ribs', 5]],
+      look: { head: 'pear', shirt: '#c8402f', shirtStyle: 'overalls', hat: 'cap', hatColor: '#c8402f', hair: 'mullet', hairColor: '#7a4522', beard: 'full', sleeve: 'short', build: 1.3 }, dishes: [['finger_fries', 9], ['maggot_mac', 9], ['bone_ribs', 5]],
       map: ['SSSf.b.jb', '...B..K..', 'C.C.C....', '.....K...', '.D..D...v', '.T..T....', '.U..u....', 'b.K.....p'] },
     sushi: { floor: 'teal', wall: 'crypt', win: 'neon', door: 4, k: 1.28, table: 'table_neon', chair: 'chair_diner', stove: 'stove_gas', counter: 'counter_steel', sign: '#36d0e8', cook: 'Knife Student', boss: 'Master Wasabi', bossSpd: 1.65,
-      look: { shirt: '#3b2c52', shirtStyle: 'goth', hat: 'headband', hatColor: '#e8483f', hair: 'bun', hairColor: '#2b1d2e', beard: 'goatee', sleeve: 'long', glasses: null }, dishes: [['slime_sushi', 8], ['ghost_curry', 6], ['eyeball_soup', 12]],
+      look: { head: 'long', body: 'strong', shirt: '#3b2c52', shirtStyle: 'goth', hat: 'headband', hatColor: '#e8483f', hair: 'bun', hairColor: '#2b1d2e', beard: 'goatee', sleeve: 'long', glasses: null }, dishes: [['slime_sushi', 8], ['ghost_curry', 6], ['eyeball_soup', 12]],
       map: ['fSS..q.q.p', '...B....K.', '.C.CC.....', '.K......K.', '..........', '.RTL.RTl..', '..........', 'cRTL.rTL.n', 'p........p'] },
     french: { floor: 'cracked', wall: 'purple', win: 'stained', door: 5, k: 1.27, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_gas', counter: 'counter_marble', sign: '#d79bff', cook: 'Sous Snob', boss: 'Chef Snoot',
-      look: { type: 'chef', hat: 'toque', shirt: '#fbf6ea', shirtStyle: 'chef', hair: 'sidepart', hairColor: '#2b1d2e', beard: 'stache', noseStyle: 'long', sleeve: 'long', pants: '#5a2f7c' }, dishes: [['truffle_brain', 5], ['gut_spaghetti', 10], ['tombstone_steak', 4], ['embalmed_cake', 5]],
+      look: { type: 'chef', head: 'long', body: 'slim', hat: 'toque', shirt: '#fbf6ea', shirtStyle: 'chef', hair: 'sidepart', hairColor: '#2b1d2e', beard: 'stache', noseStyle: 'long', sleeve: 'long', pants: '#5a2f7c' }, dishes: [['truffle_brain', 5], ['gut_spaghetti', 10], ['tombstone_steak', 4], ['embalmed_cake', 5]],
       map: ['SSfk..c.a.', '....B..K..', 'CC..CC....', '..K.......', '.......K..', '.D..D.....', 'RT..TL....', '.u..u..K..', '......RTL.', 'a..n.....a'] },
     crab: { floor: 'slime', wall: 'rundown', win: 'gothic', door: 5, k: 1.32, table: 'table_crate', chair: 'chair_bone', stove: 'stove_cauldron', counter: 'counter_wood', sign: '#ff7a4a', cook: 'Deck Hand', boss: "Cap'n Crabby", crab: true, look: {}, dishes: [['slime_sushi', 12], ['rot_roast', 6], ['bone_ribs', 9]],
       map: ['SSSf..q.q.b', '.....B..K..', '.C.C.C.....', '...K...K...', '...........', '.RTL.RTl...', '...........', '.RTL.rTL.K.', '..K........', 'b.y....w..b'] },
     gold: { floor: 'marble', wall: 'gold', win: 'golden', door: 5, k: 1.31, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_marble', sign: '#ffd84a', cook: 'Star Chef', boss: 'Auguste Goldfork',
-      look: { type: 'celeb', shirt: '#ffc93c', shirtStyle: 'sequin', glasses: 'sun', hat: 'toque', hair: 'quiff', hairColor: '#f5d67a', beard: 'goatee', pants: '#5a2f7c', sleeve: 'long' }, dishes: [['tombstone_steak', 10], ['truffle_brain', 8], ['midnight_feast', 6], ['embalmed_cake', 8]],
+      look: { type: 'celeb', head: 'lantern', body: 'normal', gear: 'chain', shirt: '#ffc93c', shirtStyle: 'sequin', glasses: 'sun', hat: 'toque', hair: 'quiff', hairColor: '#f5d67a', beard: 'goatee', pants: '#5a2f7c', sleeve: 'long' }, dishes: [['tombstone_steak', 10], ['truffle_brain', 8], ['midnight_feast', 6], ['embalmed_cake', 8]],
       map: ['SSSSf..c.q.g', '.....B...K..', 'C..CC...C...', '..K....K....', '............', '.RTL.RTl....', '.........K..', '.RTl.rTL....', '..K.....K...', '.....D......', 'a.g..T..n..a'] },
     pizza: { floor: 'checker', wall: 'brick', win: 'gingham', door: 5, k: 1.42, table: 'table_diner', chair: 'chair_diner', stove: 'stove_inferno', counter: 'counter_marble', sign: '#ff6a4a', cook: 'Cousin', boss: 'Papa Crustoni',
-      look: { type: 'chef', shirt: '#d8423c', shirtStyle: 'chef', hat: 'toque', hair: 'sidepart', hairColor: '#8f8794', beard: 'stache', noseStyle: 'long', build: 1.3 }, dishes: [['spleen_pizza', 16], ['spleen_pizza', 16], ['gut_spaghetti', 14], ['volcano_wings', 5]],
+      look: { type: 'chef', head: 'pear', shirt: '#d8423c', shirtStyle: 'chef', hat: 'toque', hair: 'sidepart', hairColor: '#8f8794', beard: 'stache', noseStyle: 'long', build: 1.3 }, dishes: [['spleen_pizza', 16], ['spleen_pizza', 16], ['gut_spaghetti', 14], ['volcano_wings', 5]],
       map: ['SSSSf.k.p.jp', '....B...K...', 'CC.CC...K...', '............', '..K....K....', '............', '.RTL.RTL....', '........K...', '.RTl.rTL....', '..K..K......', 'p..RTL..n..p'] },
     rocket: { floor: 'teal', wall: 'diner', win: 'neon', door: 5, k: 1.47, table: 'table_neon', chair: 'chair_diner', stove: 'stove_gas', counter: 'counter_steel', sign: '#5ad8ff', cook: 'Carhop', boss: 'Captain Ketchup', bossSpd: 1.75,
-      look: { shirt: '#e8483f', hat: 'cap', hatColor: '#5ad8ff', hair: 'quiff', hairColor: '#2b1d2e', glasses: 'sun', build: 1.1 }, dishes: [['brainburger', 30], ['circus_corndogs', 5], ['tombstone_steak', 10], ['midnight_feast', 8]],
+      look: { head: 'square', body: 'strong', shirt: '#e8483f', shirtStyle: 'varsity', hat: 'cap', hatColor: '#5ad8ff', hair: 'quiff', hairColor: '#2b1d2e', glasses: 'sun', build: 1.1 }, dishes: [['brainburger', 30], ['circus_corndogs', 5], ['tombstone_steak', 10], ['midnight_feast', 8]],
       map: ['SSSSf..j.t.x', '.....B..K...', 'CCCC....K...', '..K.........', '......K.....', '............', '.RTL..RTL...', '..K.....K...', '.RTL..rTL...', '.....K......', 'm..RTl..n..m'] },
     tiki: { floor: 'wood', wall: 'crypt', win: 'gothic', door: 6, k: 1.5, table: 'table_crate', chair: 'chair_bone', stove: 'stove_cauldron', counter: 'counter_wood', sign: '#ffb03a', cook: 'Bouncer', boss: 'Big Kahuna Moe',
-      look: { shirt: '#3fae6a', shirtStyle: 'dots', hair: 'bun', hairColor: '#2b1d2e', beard: 'full', sleeve: 'short', shorts: true, build: 1.3 }, dishes: [['volcano_wings', 6], ['bone_ribs', 14], ['circus_corndogs', 5], ['slime_sushi', 20]],
+      look: { head: 'bulb', shirt: '#3fae6a', shirtStyle: 'dots', hair: 'bun', hairColor: '#2b1d2e', beard: 'full', sleeve: 'short', shorts: true, build: 1.3 }, dishes: [['volcano_wings', 6], ['bone_ribs', 14], ['circus_corndogs', 5], ['slime_sushi', 20]],
       map: ['SSSS.i..q.q.v', '.....B...K...', 'CC..CC...K...', '..K..........', '.......K.....', '.RTL.........', '.....RTL.....', '..K......K...', '.RTL.........', '.....RTl..K..', '..K..........', 'v..w...n...iv'] },
     circus: { floor: 'checker', wall: 'purple', win: 'stained', door: 6, k: 1.43, table: 'table_diner', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_wood', sign: '#ff5a9a', cook: 'Clown', boss: 'Ringmaster Rex', bossSpd: 1.6,
-      look: { type: 'celeb', shirt: '#c22f4a', shirtStyle: 'sequin', hat: 'cap', hatColor: '#2b1d2e', hair: 'mullet', hairColor: '#ff7a2a', beard: 'stache', sleeve: 'long', build: 1.2 }, dishes: [['circus_corndogs', 12], ['rocket_shake', 5], ['maggot_mac', 40], ['embalmed_cake', 14]],
+      look: { type: 'celeb', head: 'lantern', shirt: '#c22f4a', shirtStyle: 'sequin', hat: 'cap', hatColor: '#2b1d2e', hair: 'mullet', hairColor: '#ff7a2a', beard: 'stache', sleeve: 'long', build: 1.2 }, dishes: [['circus_corndogs', 12], ['rocket_shake', 5], ['maggot_mac', 40], ['embalmed_cake', 14]],
       map: ['SSSSf..h.h..m', '......B..K...', 'CC..CC...K...', '..K..........', '.......K.....', '.RTL..RTL....', '.............', '..K..o...K...', '.............', '.RTL..RTL.K..', '...K.........', 'm..RTL.RTl..m'] },
     cloud: { floor: 'marble', wall: 'crypt', win: 'golden', door: 6, k: 1.52, table: 'table_tomb', chair: 'chair_throne', stove: 'stove_inferno', counter: 'counter_marble', sign: '#bfe6ff', cook: 'Sky Chef', boss: 'Madame Altitude', bossSpd: 1.5,
-      look: { type: 'celeb', shirt: '#8fb8ff', shirtStyle: 'sequin', hair: 'bun', hairColor: '#f4f0ff', glasses: 'sun', lash: true, sleeve: 'long' }, dishes: [['truffle_brain', 24], ['grave_banquet', 5], ['midnight_feast', 14], ['tombstone_steak', 24]],
+      look: { type: 'celeb', head: 'egg', body: 'curvy', shirt: '#8fb8ff', shirtStyle: 'sequin', hair: 'bun', hairColor: '#f4f0ff', glasses: 'sun', lash: true, sleeve: 'long' }, dishes: [['truffle_brain', 24], ['grave_banquet', 5], ['midnight_feast', 14], ['tombstone_steak', 24]],
       map: ['SSSSf..q.q.qg', '.....B...K...', 'C.CC.C...K...', '..K..........', '......K......', '.RTL.RTL..K..', '.............', '..K.....K....', '.RTL.RTL.....', '..........K..', '.RTL.RTl.....', '....K........', 'a..c..w..c..a'] },
     corp: { floor: 'marble', wall: 'gold', win: 'neon', door: 7, k: 1.57, table: 'table_neon', chair: 'chair_diner', stove: 'stove_inferno', counter: 'counter_steel', sign: '#7be04a', cook: 'Food Scientist', boss: 'Dr. Blandwell', bossSpd: 1.6,
-      look: { type: 'nurse', shirt: '#eef4f2', shirtStyle: 'chef', hat: null, hair: 'sidepart', hairColor: '#b9c4c9', glasses: 'sun', beard: null, noseStyle: 'long', sleeve: 'long', pants: '#2b2238', build: 1.2 }, dishes: [['grave_banquet', 10], ['rocket_shake', 12], ['embalmed_cake', 20], ['truffle_brain', 20], ['volcano_wings', 14]],
+      look: { type: 'nurse', head: 'square', body: 'strong', shirt: '#eef4f2', shirtStyle: 'chef', hat: null, hair: 'sidepart', hairColor: '#b9c4c9', glasses: 'sun', beard: null, noseStyle: 'long', sleeve: 'long', pants: '#2b2238', build: 1.2 }, dishes: [['grave_banquet', 10], ['rocket_shake', 12], ['embalmed_cake', 20], ['truffle_brain', 20], ['volcano_wings', 14]],
       map: ['SSSSSf..t.t.zb', '......B...K...', 'CC.CC.C...K...', '..K...........', '.......K...K..', '.RTL..RTL.....', '..............', '....K.........', '.RTL..RTL..K..', '..............', '..K....K...K..', '.RTL..RTL.....', 'b....K........', 'b.k..n..n..k.b'] }
   };
   const VEC = [[1, 0], [0, 1], [-1, 0], [0, -1]], rnd = (a, b) => a + Math.random() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y), clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const dirOf = (dx, dy) => Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 0 : 2) : (dy > 0 ? 1 : 3);
+  const GUESTS = ['local', 'local', 'local', 'granny', 'hipster', 'goth', 'jogger', 'nurse', 'builder', 'teen', 'nerd', 'bizman', 'bizwoman', 'grandpa', 'couch', 'teacher', 'punk', 'yoga'];
   const HOME = 1.3; // zombies fight harder at home: tuned so a team with the same power wins about half the time
   const HP = 28, OUTW = 4; // health per power point (sets how long raids last), street columns that can be walked on
 
@@ -55,11 +56,11 @@ DH.Raid = (() => {
     const rv = opt.rival, cfg = rv.room || RIVALS[rv.id] || RIVALS.sunny, H = cfg.h || cfg.map.length, W = cfg.w || cfg.map[0].length, DY = cfg.door, GW = W + OUTW, solid = new Uint8Array(GW * H), base = (rv.cash && rv.cash[0]) || 100;
     const S = { cfg, W, H, DY, t: 0, inT: 0, items: [], counters: [], zs: [], foes: [], custs: [], bones: [], stolen: [], cash: 0, eaten: 0, boss: null, over: null, ev: () => { } };
     const look = (type, o) => Object.assign(DH.Chars ? DH.Chars.randomLook(type) : {}, o), power = rv.def * (cfg.k || HOME) * rnd(.82, 1.18); // some nights the kitchen is on form
-    const guest = c => { c.user = { k: 'cust', x: c.x, y: c.y, dir: c.rot, hp: 2, max: 2, seat: c, react: rnd(.4, 2), brave: Math.random() < .4, look: look(['local', 'granny', 'hipster', 'goth', 'jogger', 'nurse', 'builder'][Math.floor(Math.random() * 7)]) }; S.custs.push(c.user); };
+    const guest = c => { c.user = { k: 'cust', x: c.x, y: c.y, dir: c.rot, hp: 2, max: 2, seat: c, react: rnd(.4, 2), brave: Math.random() < .4, look: look(GUESTS[Math.floor(Math.random() * GUESTS.length)]) }; S.custs.push(c.user); };
     if (cfg.zeds) cafe(); else cfg.map.forEach((row, y) => [...row].forEach((ch, x) => {
       if (ch === '.') return; const add = (type, rot, more) => { const i = Object.assign({ type, rot, x: x + .5, y: y + .5 }, more); S.items.push(i); if (ch !== '~') solid[y * GW + x] = 1; return i; };
       if (ch === 'B' || ch === 'K') {
-        const boss = ch === 'B', f = { k: boss ? 'boss' : 'cook', x: x + .5, y: y + .5, dir: 1, hx: x + .5, hy: y + .5, boss, name: boss ? cfg.boss : cfg.cook, look: boss ? look('local', Object.assign({ seed: 7 }, cfg.look)) : look('chef') };
+        const boss = ch === 'B', f = { k: boss ? 'boss' : 'cook', x: x + .5, y: y + .5, dir: 1, hx: x + .5, hy: y + .5, boss, name: boss ? cfg.boss : cfg.cook, look: boss ? look('local', Object.assign({ seed: 7, lash: false, beard: null, skirt: false, body: 'big', gear: null, face: null }, cfg.look)) : look('chef') };
         S.foes.push(f); if (boss) S.boss = f; else if (!S.chef) { S.chef = f; f.chef = true; f.name = 'Head Chef'; f.look.shirt = '#ffd23f'; }
       } else if (ch === 'S') add(cfg.stove, 1);
       else if (ch === 'C') { const d = cfg.dishes[S.counters.length]; S.counters.push(add(cfg.counter, 1, { dish: d ? { r: d[0], n: d[1] } : null })); }
@@ -280,12 +281,12 @@ DH.Raid = (() => {
       ctx.restore(); if (a.munch > 0) { const k = (t * 5) % 1; ctx.fillStyle = '#d8362e'; for (let i = 0; i < 4; i++) { ctx.beginPath(); ctx.arc(x + Math.cos(i * 1.9) * 26 * k, y - 30 - Math.sin(k * 3) * 16 + i * 3, 3.2 * (1 - k), 0, 7); ctx.fill(); } }
     }
     function over(a) {
-      if (a.dead || a.gone) return; const [x, y] = P(a.x, a.y);
-      if (opt.visit) { if (a.zed) text(a.name, x, y - 94, (sel === a ? 14 : 11) / clamp(cam.z, .4, 1), sel === a ? '#d8ff9a' : '#fff'); return; }
-      if (a.k === 'z') { if (a.ko) return; bar(x, y - 92, 38, 6, a.hp / a.max, zcol(a.hp / a.max)); if (a.prog > 0) bar(x, y - 104, 38, 6, a.prog, '#6fe3ff'); if (sel === a) text(a.name || '', x, y - 112, 13, '#d8ff9a'); }
-      else if (a.k !== 'cust') { const h = a.boss ? cfg.crab ? 112 : 136 : 96; if (a.awake || a.boss || a.zed) bar(x, y - h, a.boss ? 60 : 38, a.boss ? 8 : 6, a.hp / a.max, '#ff4a3a'); if (a.boss) icon('star', x, y - h - 17, 30); else if (a.chef) icon('role_cook', x, y - h - 13, 22); }
-      else if (a.react < 0) icon('warning', x, y - 100 + Math.sin(t * 9) * 3, 20);
-      const o = sel && sel.order; if (o && o.t === a) arrow(x, y - (a.boss ? 172 : 122));
+      if (a.dead || a.gone) return; const [x, y0] = P(a.x, a.y), y = y0 - (a.boss && cfg.crab ? 0 : C.lift(a.look) * (a.boss && !opt.visit ? 1.35 : 1)); // clear of tall hats and hair
+      if (opt.visit) { if (a.zed) text(a.name, x, y - 108, (sel === a ? 14 : 11) / clamp(cam.z, .4, 1), sel === a ? '#d8ff9a' : '#fff'); return; }
+      if (a.k === 'z') { if (a.ko) return; bar(x, y - 106, 38, 6, a.hp / a.max, zcol(a.hp / a.max)); if (a.prog > 0) bar(x, y - 118, 38, 6, a.prog, '#6fe3ff'); if (sel === a) text(a.name || '', x, y - 128, 13, '#d8ff9a'); }
+      else if (a.k !== 'cust') { const h = a.boss ? cfg.crab ? 112 : 146 : 106; if (a.awake || a.boss || a.zed) bar(x, y - h, a.boss ? 60 : 38, a.boss ? 8 : 6, a.hp / a.max, '#ff4a3a'); if (a.boss) icon('star', x, y - h - 17, 30); else if (a.chef) icon('role_cook', x, y - h - 13, 22); }
+      else if (a.react < 0) icon('warning', x, y - 112 + Math.sin(t * 9) * 3, 20);
+      const o = sel && sel.order; if (o && o.t === a) arrow(x, y - (a.boss ? 184 : 134));
     }
     function arrow(x, y) { y += Math.sin(t * 8) * 5; ctx.beginPath(); ctx.moveTo(x - 13, y - 14); ctx.lineTo(x + 13, y - 14); ctx.lineTo(x, y + 6); ctx.closePath(); ctx.fillStyle = '#ff5a4a'; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = OUT; ctx.stroke(); }
     function item(i) {

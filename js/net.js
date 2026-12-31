@@ -52,7 +52,7 @@ DH.Net = (() => {
     for (const k in b) {
       if (!has(l, k) || k === 'skinTone') continue; const v = l[k];
       if (typeof b[k] === 'number') { if (Number.isFinite(v)) b[k] = clamp(v, ...(lim[k] || [0, 1])); } else if (typeof b[k] === 'boolean') b[k] = v === true;
-      else if (v === null || typeof v === 'string' && /^#?\w{1,24}$/.test(v)) b[k] = v;
+      else if (v === null || typeof v === 'string' && /^#?\w{1,24}$/.test(v) && !(v in {})) b[k] = v; // "constructor" and friends would match in any lookup table
     }
     return b;
   }

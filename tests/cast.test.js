@@ -1,0 +1,22 @@
+/* Checks the customer types: valid looks, fair pay, and looks that survive a save and a friend visit. Run: node tests/cast.test.js */
+const fs=require('fs'),vm=require('vm'),path=require('path');let bad=0;const ok=(n,c,x='')=>{if(!c)bad++;console.log((c?'PASS ':'FAIL ')+n,x)};
+const game=(st={},js=path.join(__dirname,'../js'))=>{const w={console:{warn(){},log(){}},performance,setTimeout,clearTimeout,navigator:{},location:{},localStorage:{getItem:k=>k in st?st[k]:null,setItem:(k,v)=>{st[k]=''+v},removeItem:k=>{delete st[k]}}};w.window=w;vm.createContext(w);for(const f of['data','art-characters','game','net','raid'])vm.runInContext(fs.readFileSync(path.join(js,f+'.js'),'utf8'),w);w.DH.Game.load(1);return{D:w.DH.Data,C:w.DH.Chars,G:w.DH.Game,N:w.DH.Net,R:w.DH.Raid,st}};
+const OK={head:'round egg long square pear bulb heart flat lantern old',body:'slim normal big strong curvy old',noseStyle:'button long wide pointy hook bulb flat snub',beard:'full goatee stache handlebar',glasses:'round square big sun thick',
+ hat:'cap beanie headband hardhat nursecap toque camocap policecap firehat football cowboy beret pirate luchamask viking tophat crashhelmet fedora',gear:'cape jetpack bandolier backpack guitar medal scarf chain',face:'eyepatch pipe goggles cigar toothpick headphones bandaid',sleeve:'long short none',
+ shirtStyle:'tee stripes hoodie flannel hawaii logo dots overalls tank vest scrubs shawl goth chef sequin suit camo shirttie dress blouse jacket police turnout jersey sweatervest cardigan bare crop clown varsity pirate lucha viking labcoat tux stunt commando trench'};
+for(const k in OK)OK[k]=OK[k].split(' ');const MAYBE=['beard','glasses','hat','gear','face'];
+const P=game(),{D,C,G,N}=P,types=[...Object.keys(D.customers),'hunter'],odd=[],outfits={};
+for(const t of types){const women=new Set();outfits[t]=new Set();for(let i=0;i<400;i++){const L=C.randomLook(t),say=m=>odd.push(t+': '+m);
+ for(const k in OK)if(!(L[k]===null&&MAYBE.includes(k))&&!OK[k].includes(L[k]))say(k+' '+L[k]);if(!C.hairStyles.includes(L.hair))say('hair '+L.hair);
+ for(const k in L){const v=L[k];if(typeof v==='string'?!/^#?\w{1,24}$/.test(v):typeof v==='number'?!Number.isFinite(v):typeof v!=='boolean'&&v!==null)say(k+' = '+v)}
+ if(L.lash&&L.beard||!L.lash&&(L.skirt||L.shirtStyle==='dress')||L.skirt&&L.shorts)say('odd mix');outfits[t].add([L.hat,L.shirtStyle,L.gear].join())}}
+ok('every type always gets a valid look',!odd.length,[...new Set(odd)].slice(0,5).join(' | '));
+ok('locals vary a lot',outfits.local.size>60,outfits.local.size);
+ok('every type is complete and in range',Object.values(D.customers).every(c=>c.name&&c.w>0&&c.pay>0&&c.pat>0&&c.cost>0&&D.classes[c.cls]&&c.st.length===3&&c.st.every(v=>v>=1&&v<=9)));
+{let good=true;for(let l=1;l<=16;l++){let w=0,p=0,q=0,n=0;for(const c of Object.values(D.customers)){if(c.lvl===l)n++;if(c.lvl<=l){w+=c.w;p+=c.w*c.pay;q+=c.w*c.pat}}if(p/w>1.32||p/w<1||q/w>1.2||q/w<1||n>4)good=false}ok('average pay and patience stay level, at most four new types at once',good)}
+{const s=JSON.stringify,back=l=>N.clean({staff:[{n:'A',c:'shambler',p:20,l}]}).staff[0].look;let same=true;for(const t of types)for(let i=0;i<20;i++){const L=C.randomLook(t),b=back(JSON.parse(s(L)));for(const k in L)if(L[k]!==b[k])same=k+' '+L[k]+' '+b[k]}ok('friends see your zombies as you do',same===true,same===true?'':same);
+ const b=back({hair:'constructor',head:'valueOf',body:'<b>',gear:7,skirt:'yes'});ok('hostile looks are ignored',C.hairStyles.includes(b.hair)&&b.head!=='valueOf'&&b.body!=='<b>'&&b.gear===null&&typeof b.skirt==='boolean')}
+{const L=C.randomLook('local');['head','body','skirt','gear','face','hatColor','choker'].forEach(k=>delete L[k]);G.S.staff[0].look=L;const was=JSON.stringify(L),st=P.st;G.S.level=9;G.S.cash=777;G.save();const Q=game(st);ok('a save from before the new cast loads unchanged',Q.G.S.level===9&&Q.G.S.cash===777&&JSON.stringify(Q.G.S.staff[0].look)===was)}
+{G.S.tut=99;const seen=new Set();G.on('levelup',e=>e.unlocks.forEach(u=>u.look&&seen.add(u.name)));G.S.level=1;while(G.S.level<16){G.S.xp=D.xpNeed(G.S.level);G.addXP(1)}ok('each type is announced when it unlocks',seen.size===Object.values(D.customers).filter(c=>c.lvl>1).length&&seen.has('Businessmen'),seen.size);
+ let sat=true;for(const t in D.customers){const a=G.spawnCustomer(t);if(!a)sat=t;else{a.state='wait';G.customers.length=0;delete a.seat.user}}ok('every type can come in',sat===true,sat)}
+console.log(bad?bad+' FAILED':'all passed');process.exit(bad?1:0);

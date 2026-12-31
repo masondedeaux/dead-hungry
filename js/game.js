@@ -142,7 +142,7 @@ DH.Game = (() => {
       const un = [];
       Object.entries(D.recipes).forEach(([k, r]) => r.lvl === S.level && !S.learned[k] && un.push({ icon: k, name: r.name }));
       Object.entries(D.furniture).forEach(([k, f]) => f.lvl === S.level && un.push({ furn: k, name: f.name }));
-      Object.entries(D.customers).forEach(([k, c]) => c.lvl === S.level && un.push({ look: k, name: c.name + 's' }));
+      Object.entries(D.customers).forEach(([k, c]) => c.lvl === S.level && un.push({ look: k, name: c.many || c.name + 's' }));
       D.rivals.forEach(r => r.lvl === S.level && un.push({ building: r.id, name: r.name }));
       sfx('levelup'); emit('levelup', { level: S.level, cash, brains: 2, unlocks: un });
     }

@@ -1,9 +1,9 @@
 /* DEAD HUNGRY - isometric renderer, camera and pointer input. */
 window.DH = window.DH || {};
 DH.Render = (() => {
-  const G = DH.Game, D = DH.Data, F = DH.Furn, C = DH.Chars, I = DH.Icons, OUT = '#2a1633', FONT = '"Segoe UI Black","Arial Black",Impact,sans-serif';
+  const G = DH.Game, D = DH.Data, F = DH.Furn, C = DH.Chars, I = DH.Icons, OUT = '#17130f', FONT = '"Segoe UI Black","Arial Black",Impact,sans-serif';
   const R = { cam: { x: 0, y: 0, z: 1 }, ghost: null, sel: null, hover: null, build: false, off: 0, offT: 0, t: 0, onTap: null, pointer: null };
-  let cv, ctx, vw = 0, vh = 0, dpr = 1, bg = null, bgInfo = null, edge = ['#54644a', '#54644a'], lastErr = 0;
+  let cv, ctx, vw = 0, vh = 0, dpr = 1, bg = null, bgInfo = null, edge = ['#5b8c30', '#5b8c30'], lastErr = 0;
   const P = R.P = (x, y, z = 0) => [(x - y) * 48, (x + y) * 24 - z];
   const toScreen = R.toScreen = (x, y, z = 0) => { const [a, b] = P(x, y, z); return [(a - R.cam.x) * R.cam.z + vw / 2, (b - R.cam.y) * R.cam.z + vh / 2 + R.off]; };
   const toWorld = (sx, sy) => { const a = (sx - vw / 2) / R.cam.z + R.cam.x, b = (sy - R.off - vh / 2) / R.cam.z + R.cam.y; return [a, b]; };
@@ -60,23 +60,23 @@ DH.Render = (() => {
     ctx.restore();
   }
   function drawOver(a) { // bubbles + bars above heads, drawn after all sprites
-    const [x, y] = P(a.x, a.y), z = a.kind === 'staff';
+    const [x, y0] = P(a.x, a.y), z = a.kind === 'staff', y = y0 - (a.inBed ? 0 : DH.Chars.lift(a.look, a.role)); // clear of tall hats and hair
     if (a.kind === 'customer' && a.state === 'wait') {
-      const by = y - 116 + Math.sin(R.t * 3 + a.id) * 2, hot = a.pat < .3;
+      const by = y - 130 + Math.sin(R.t * 3 + a.id) * 2, hot = a.pat < .3;
       bubble(x + 20, by, 17, hot && Math.sin(R.t * 12) > 0 ? '#ffb1a0' : '#fffbe9'); icon(a.crave || 'role_serve', x + 20, by, 27); if (a.crave) icon('heart', x + 34, by - 13, 13);
-      bar(x, y - 88, 34, 6, a.pat, a.pat > .55 ? '#7fe04a' : a.pat > .28 ? '#ffc23a' : '#ff5a4a');
+      bar(x, y - 105, 34, 6, a.pat, a.pat > .55 ? '#7fe04a' : a.pat > .28 ? '#ffc23a' : '#ff5a4a');
     }
-    if (a.kind === 'customer' && a.state === 'dash') icon('warning', x, y - 108 + Math.sin(R.t * 9) * 4, 30);
-    if (a.kind === 'hunter' && a.state !== 'out') bar(x, y - 100, 44, 7, a.hp / a.maxhp, '#ff5a4a');
+    if (a.kind === 'customer' && a.state === 'dash') icon('warning', x, y - 120 + Math.sin(R.t * 9) * 4, 30);
+    if (a.kind === 'hunter' && a.state !== 'out') bar(x, y - 110, 44, 7, a.hp / a.maxhp, '#ff5a4a');
     if (z) {
       const zz = R.cam.z > .62;
-      if (a.anim === 'doze') { ctx.save(); ctx.translate(x + 22, y - 98 + Math.sin(R.t * 1.5 + a.id) * 1.5); ctx.fillStyle = '#f4fbff'; ctx.strokeStyle = OUT; ctx.lineWidth = 2; rr(-17, -10, 34, 20, 3); ctx.fill(); ctx.stroke(); text('Zzz', 0, 1, 13, '#3f86a8', 0.01); ctx.restore(); }
-      if (a.rage) icon('drumstick', x, y - 112 + Math.sin(R.t * 9) * 4, 32);
-      else if (a.prog > 0) bar(x, y - 96, 34, 6, a.prog, '#6fe3ff');
-      else if (a.hunger > 78) icon('drumstick', x + 16, y - 100 + Math.sin(R.t * 4) * 2, 20);
-      if (R.sel === null && zz && (a.e < 35 || (a.task && a.task.name === 'rest'))) bar(x, y - 86 - (a.inBed ? 0 : 6), 30, 5, a.e / 100, a.e < 20 ? '#ff7a5a' : '#ffe14a');
-      if (R.hover === a || R.selActor === a) text(a.name, x, y - 114, 13, '#d8ff9a');
-    } else if (R.hover === a && a.name) text(a.name, x - 10, y - 108, 12, '#fff1c9');
+      if (a.anim === 'doze') { ctx.save(); ctx.translate(x + 22, y - 125 + Math.sin(R.t * 1.5 + a.id) * 1.5); ctx.fillStyle = '#f4fbff'; ctx.strokeStyle = OUT; ctx.lineWidth = 2; rr(-17, -10, 34, 20, 3); ctx.fill(); ctx.stroke(); text('Zzz', 0, 1, 13, '#3f86a8', 0.01); ctx.restore(); }
+      if (a.rage) icon('drumstick', x, y - 122 + Math.sin(R.t * 9) * 4, 32);
+      else if (a.prog > 0) bar(x, y - 115, 34, 6, a.prog, '#6fe3ff');
+      else if (a.hunger > 78) icon('drumstick', x + 16, y - 120 + Math.sin(R.t * 4) * 2, 20);
+      if (R.sel === null && zz && (a.e < 35 || (a.task && a.task.name === 'rest'))) bar(x, y - (a.inBed ? 86 : 105), 30, 5, a.e / 100, a.e < 20 ? '#ff7a5a' : '#ffe14a');
+      if (R.hover === a || R.selActor === a) text(a.name, x, y - 128, 13, '#d8ff9a');
+    } else if (R.hover === a && a.name) text(a.name, x - 10, y - 120, 12, '#fff1c9');
   }
   function drawItem(i) {
     const [cx, cy] = G.center(i), [x, y] = P(cx, cy), d = G.def(i); if (R.ghost && R.ghost.item === i) return;
@@ -138,7 +138,7 @@ DH.Render = (() => {
   /* picking */
   const pick = R.pick = (sx, sy) => {
     const [wx, wy] = toWorld(sx, sy), S = G.S, out = [];
-    if (!R.build) [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters].forEach(a => { const [x, y] = P(a.x, a.y), h = a.inBed ? 24 : 0; if (Math.abs(wx - x) < 21 && wy > y - 88 - h && wy < y + 8) out.push({ d: a.x + a.y + (a.kind === 'hunter' || a.state === 'dash' || a.rage ? 9 : .4), a }); });
+    if (!R.build) [...S.staff.filter(z => z.away <= 0), ...G.customers, ...G.hunters].forEach(a => { const [x, y] = P(a.x, a.y), h = a.inBed ? 24 : 0; if (Math.abs(wx - x) < 22 && wy > y - 98 - h - DH.Chars.lift(a.look, a.role) && wy < y + 8) out.push({ d: a.x + a.y + (a.kind === 'hunter' || a.state === 'dash' || a.rage ? 9 : .4), a }); });
     const [tx, ty] = toTile(sx, sy), fx = Math.floor(tx), fy = Math.floor(ty);
     if (!R.build) S.items.forEach(i => { if (!i.cook && !i.dish && G.def(i).cat !== 'stove') return; const [x, y] = P(...G.center(i)); if (Math.abs(wx - x) < 27 && wy > y - 128 && wy < y + 12) out.push({ d: G.center(i)[0] + G.center(i)[1], i }); });
     if (out.length) { out.sort((p, q) => q.d - p.d); return out[0].a ? { actor: out[0].a } : { item: out[0].i }; }
